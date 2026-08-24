@@ -1,8 +1,16 @@
 # NCM Favorite Ball
 
-Windows 下的网易云音乐悬浮球与收藏助手。当前版本：**v1.2.21**。
+<p align="center">
+  <img src="assets/floating_cat.png" width="128" alt="NCM Favorite Ball mascot">
+</p>
 
-它会在网易云音乐运行时显示一个轻量悬浮球。打开面板后，可以查看当前歌曲、控制播放、调整网易云内部音量、拖动播放进度、选择歌单并收藏歌曲。
+<p align="center">
+  <b>一个轻量的 Windows 网易云音乐桌面收藏助手。</b><br>
+  网易云运行时自动出现悬浮猫猫，点击即可查看当前歌曲、控制播放并一键收藏到自己的歌单。
+</p>
+
+> 当前版本：**v1.2.21**  
+> 平台：**Windows 10 / 11**
 
 ## 功能
 
