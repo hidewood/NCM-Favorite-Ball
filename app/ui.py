@@ -787,8 +787,13 @@ class PlaylistPopup(QFrame):
         super().__init__()
         self.theme_mode = _apply_theme(theme_mode)
         dark = self.theme_mode == "dark"
-        self.setWindowFlags(Qt.Popup | Qt.FramelessWindowHint)
-        self.setObjectName("popup")
+        self.setWindowFlags(
+            Qt.Popup
+            | Qt.FramelessWindowHint
+            | Qt.NoDropShadowWindowHint
+        )
+        self.setAttribute(Qt.WA_TranslucentBackground, True)
+        self.setObjectName("popupWindow")
         self.setMinimumWidth(420)
         self.setMaximumWidth(560)
         self.setMinimumHeight(500)
@@ -995,7 +1000,17 @@ class PlaylistPopup(QFrame):
             QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}
         """)
 
-        outer = QVBoxLayout(self)
+        # The native popup window is transparent. An opaque child frame owns
+        # the rounded background so Qt can antialias the curve instead of
+        # relying on a 1-bit QRegion window mask.
+        window_layout = QVBoxLayout(self)
+        window_layout.setContentsMargins(0, 0, 0, 0)
+        window_layout.setSpacing(0)
+        self.surface = QFrame(self)
+        self.surface.setObjectName("popup")
+        window_layout.addWidget(self.surface)
+
+        outer = QVBoxLayout(self.surface)
         outer.setContentsMargins(18, 14, 18, 12)
         outer.setSpacing(10)
 

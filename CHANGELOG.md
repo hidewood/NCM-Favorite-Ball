@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.22
+
+- Rebuilt the popup edge as a transparent native window with an opaque rounded inner surface, preserving antialiased corners without making the panel content transparent.
+- Disabled the rectangular Windows drop shadow attached to `Qt.Popup`, removing straight corner and edge remnants over browsers and other light backgrounds.
+- Removed the temporary binary `QRegion` mask approach, which produced visibly stepped, non-antialiased corners.
+- Added a popup-window regression test; the complete suite now contains 57 passing tests.
+- Expanded the README with the v1.2.22 rounded-window behavior and current test count.
+
 ## 1.2.21
 
 - Added a visible palette button beside the overflow menu with three persistent themes: Light, Dark, and Lake.

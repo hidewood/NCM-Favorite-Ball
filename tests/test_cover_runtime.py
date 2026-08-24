@@ -3,6 +3,9 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication
+
 from app.config import Config
 from app.process_watcher import _is_match
 from app import ui
@@ -42,6 +45,20 @@ class ConfigTests(unittest.TestCase):
 
         config.data["theme_mode"] = "unknown"
         self.assertEqual(config.theme_mode, "light")
+
+
+class PopupWindowTests(unittest.TestCase):
+    def test_popup_uses_opaque_inner_surface_on_transparent_window(self):
+        app = QApplication.instance() or QApplication([])
+        popup = ui.PlaylistPopup("light")
+        self.assertTrue(popup.testAttribute(Qt.WA_TranslucentBackground))
+        self.assertTrue(popup.mask().isEmpty())
+        self.assertTrue(popup.windowFlags() & Qt.NoDropShadowWindowHint)
+        self.assertEqual(popup.objectName(), "popupWindow")
+        self.assertEqual(popup.surface.objectName(), "popup")
+        self.assertIs(popup.surface.parentWidget(), popup)
+        popup.close()
+        self.assertIsNotNone(app)
 
 
 class _FakeCover:
