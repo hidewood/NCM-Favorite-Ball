@@ -40,6 +40,38 @@ def artists_of(song: dict[str, Any]) -> str:
     )
 
 
+def artist_signature(value: str) -> tuple[str, ...]:
+    text = str(value or "")
+    text = re.sub(
+        r"\b(?:feat(?:uring)?|ft)\.?",
+        "/",
+        text,
+        flags=re.IGNORECASE,
+    )
+    parts = re.split(r"[/、,，;&；]+", text)
+    normalized = [normalize_loose(part) for part in parts]
+    return tuple(sorted(part for part in normalized if part))
+
+
+def strict_candidate_match(track: Track, song: dict[str, Any]) -> bool:
+    if normalize(track.title) != normalize(str(song.get("name") or "")):
+        return False
+
+    if not track.artist:
+        return False
+    if artist_signature(track.artist) != artist_signature(artists_of(song)):
+        return False
+
+    if track.album:
+        album = song.get("album") or song.get("al") or {}
+        if not isinstance(album, dict):
+            return False
+        if normalize(track.album) != normalize(str(album.get("name") or "")):
+            return False
+
+    return True
+
+
 def score_candidate(track: Track, song: dict[str, Any]) -> float:
     title_score = max(
         similarity(normalize(track.title), normalize(str(song.get("name") or ""))),

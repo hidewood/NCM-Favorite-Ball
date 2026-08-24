@@ -11,6 +11,7 @@ class Track:
     source: str = ""
     netease_id: int | None = None
     cover_url: str = ""
+    cover_data: bytes = b""
 
 
 @dataclass(frozen=True)

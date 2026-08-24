@@ -9,6 +9,7 @@ import time
 import urllib.parse
 import urllib.request
 import winreg
+from dataclasses import dataclass
 from pathlib import Path
 
 import websocket
@@ -26,6 +27,15 @@ _CDP_LOCK = threading.Lock()
 SONG_DETAIL_ENDPOINT = "https://music.163.com/api/song/detail"
 CDP_PORT_START = 9223
 CDP_PORT_END = 9255
+
+
+@dataclass(frozen=True)
+class PlayerState:
+    song_id: int
+    position_seconds: float
+    duration_seconds: float
+    volume_percent: int
+    is_playing: bool
 
 
 def _ensure_localhost_no_proxy() -> None:
@@ -347,6 +357,293 @@ def _read_store_state(port: int) -> dict:
         )
 
     return result
+
+
+def read_player_state(port: int = 9223) -> PlayerState:
+    """Read the controls shown in CloudMusic's own player UI."""
+    _ensure_runtime(port)
+
+    expression = r"""
+    (()=>{
+      const r = window.__ncm_ball_require__;
+      if (!r) return {__error:"NO_REQUIRE"};
+
+      function playerModel(candidate) {
+        try {
+          const models = candidate && candidate.app && candidate.app._models;
+          if (!Array.isArray(models)) return null;
+          return models.find(model => model && model.namespace === "playing") || null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function tryCandidate(candidate, source) {
+        try {
+          if (!candidate || typeof candidate.getStore !== "function") return null;
+          const state = candidate.getStore();
+          const playing = state && state.playing;
+          const current = playing && playing.curPlaying;
+          const model = playerModel(candidate);
+          const effects = model && model.effects || {};
+          if (!playing || !current || !model) return null;
+
+          const actionKeys = Object.keys(effects);
+          const canSetVolume = actionKeys.some(key => key.endsWith("/setVolume"));
+          const canSeek = actionKeys.some(key => key.endsWith("/setPlayingPosition"));
+          if (!canSetVolume || !canSeek) return null;
+
+          const track = current.track || {};
+          return {
+            source,
+            songId: Number(current.resourceId || track.id || 0),
+            duration: Number(playing.resourceDuration || 0),
+            volume: Number(playing.playingVolume),
+            playingState: Number(playing.playingState),
+          };
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function findPlayer() {
+        const cached = window.__ncm_ball_player_controller__;
+        if (cached) {
+          const hit = tryCandidate(cached, "cached");
+          if (hit) return hit;
+          window.__ncm_ball_player_controller__ = null;
+        }
+
+        const cache = r.c || {};
+        for (const id of Object.keys(cache)) {
+          let exp = null;
+          try { exp = cache[id] && cache[id].exports; } catch (e) { continue; }
+
+          const direct = tryCandidate(exp, "cache:" + id);
+          if (direct) {
+            window.__ncm_ball_player_controller__ = exp;
+            return direct;
+          }
+
+          if (exp && (typeof exp === "object" || typeof exp === "function")) {
+            let keys = [];
+            try { keys = Object.keys(exp).slice(0, 120); } catch (e) {}
+            for (const key of keys) {
+              let nested = null;
+              try { nested = exp[key]; } catch (e) { continue; }
+              const hit = tryCandidate(nested, "cache:" + id + "." + key);
+              if (hit) {
+                window.__ncm_ball_player_controller__ = nested;
+                return hit;
+              }
+            }
+          }
+        }
+        return null;
+      }
+
+      function readProgress(duration) {
+        const cached = window.__ncm_ball_progress_subject__;
+        if (cached && typeof cached.getValue === "function") {
+          try {
+            const value = Number(cached.getValue());
+            if (Number.isFinite(value) && value >= 0 &&
+                (duration <= 0 || value <= duration + 2)) return value;
+          } catch (e) {}
+          window.__ncm_ball_progress_subject__ = null;
+        }
+
+        const cache = r.c || {};
+        const factories = r.m || {};
+        const candidates = [];
+
+        for (const id of Object.keys(cache)) {
+          let source = "";
+          try { source = String(factories[id] || ""); } catch (e) { continue; }
+          if (!source.includes("setPlayingPosition") ||
+              !source.includes("resourceDuration") ||
+              !source.includes("curProcess")) continue;
+
+          let exp = null;
+          try { exp = cache[id] && cache[id].exports; } catch (e) { continue; }
+          if (!exp || (typeof exp !== "object" && typeof exp !== "function")) continue;
+
+          let keys = [];
+          try { keys = Object.keys(exp).slice(0, 80); } catch (e) {}
+          for (const key of keys) {
+            let subject = null;
+            try { subject = exp[key]; } catch (e) { continue; }
+            if (!subject || typeof subject.getValue !== "function") continue;
+            let value = NaN;
+            try { value = Number(subject.getValue()); } catch (e) { continue; }
+            if (Number.isFinite(value) && value >= 0 &&
+                (duration <= 0 || value <= duration + 2)) {
+              candidates.push({subject, value});
+            }
+          }
+        }
+
+        if (!candidates.length) return null;
+        window.__ncm_ball_progress_subject__ = candidates[0].subject;
+        return candidates[0].value;
+      }
+
+      const player = findPlayer();
+      if (!player) return {__error:"PLAYER_CONTROLS_NOT_FOUND"};
+      player.position = readProgress(player.duration);
+      return player;
+    })()
+    """
+
+    result = _evaluate(port, expression)
+    if not isinstance(result, dict):
+        raise RuntimeError("网易云客户端返回了无法识别的播放状态。")
+    if result.get("__error"):
+        raise RuntimeError("当前网易云版本没有提供可用的音量和进度控制接口。")
+
+    song_id = int(result.get("songId") or 0)
+    duration = max(0.0, float(result.get("duration") or 0.0))
+    raw_position = result.get("position")
+    if raw_position is None:
+        raise RuntimeError("当前网易云版本没有提供可用的实时播放进度。")
+    position = max(0.0, float(raw_position))
+    if duration > 0:
+        position = min(position, duration)
+
+    raw_volume = float(result.get("volume") or 0.0)
+    volume_percent = max(0, min(100, round(raw_volume * 100)))
+    return PlayerState(
+        song_id=song_id,
+        position_seconds=position,
+        duration_seconds=duration,
+        volume_percent=volume_percent,
+        # CloudMusic's player enum is End=-1, Stop=0, Pause=1, Playing=2.
+        is_playing=int(result.get("playingState") or 0) == 2,
+    )
+
+
+def _dispatch_player_action(
+    port: int,
+    action: str,
+    payload: dict,
+    expected_song_id: int,
+) -> None:
+    if action not in {"setVolume", "setPlayingPosition"}:
+        raise ValueError("不支持的网易云播放器控制动作。")
+    if int(expected_song_id) <= 0:
+        raise RuntimeError("当前歌曲没有精确 ID，已取消播放器控制。")
+
+    _ensure_runtime(port)
+    action_json = json.dumps(action)
+    payload_json = json.dumps(payload, separators=(",", ":"))
+    expected_json = json.dumps(int(expected_song_id))
+    expression = f"""
+    (()=>{{
+      const r = window.__ncm_ball_require__;
+      const actionName = {action_json};
+      const expectedSongId = {expected_json};
+      const payload = {payload_json};
+
+      function tryCandidate(candidate) {{
+        try {{
+          if (!candidate || typeof candidate.getStore !== "function" ||
+              typeof candidate.getDispatch !== "function") return null;
+          const state = candidate.getStore();
+          const playing = state && state.playing;
+          const current = playing && playing.curPlaying;
+          const track = current && current.track || {{}};
+          const songId = Number(current && (current.resourceId || track.id) || 0);
+          if (!playing || !current) return null;
+          if (songId !== expectedSongId) return {{__error:"SONG_CHANGED", songId}};
+
+          const models = candidate.app && candidate.app._models;
+          const model = Array.isArray(models)
+            ? models.find(item => item && item.namespace === "playing")
+            : null;
+          const effectName = "playing/" + actionName;
+          if (!model || !model.effects || !model.effects[effectName]) return null;
+
+          candidate.getDispatch()({{type: effectName, payload}});
+          return {{__ok:true, songId}};
+        }} catch (e) {{
+          return null;
+        }}
+      }}
+
+      const cache = r && r.c || {{}};
+      let songChanged = null;
+
+      const cached = window.__ncm_ball_player_controller__;
+      if (cached) {{
+        const hit = tryCandidate(cached);
+        if (hit && hit.__ok) return hit;
+        if (hit && hit.__error === "SONG_CHANGED") return hit;
+        window.__ncm_ball_player_controller__ = null;
+      }}
+
+      for (const id of Object.keys(cache)) {{
+        let exp = null;
+        try {{ exp = cache[id] && cache[id].exports; }} catch (e) {{ continue; }}
+        const direct = tryCandidate(exp);
+        if (direct && direct.__ok) {{
+          window.__ncm_ball_player_controller__ = exp;
+          return direct;
+        }}
+        if (direct && direct.__error === "SONG_CHANGED") songChanged = direct;
+
+        if (exp && (typeof exp === "object" || typeof exp === "function")) {{
+          let keys = [];
+          try {{ keys = Object.keys(exp).slice(0, 120); }} catch (e) {{}}
+          for (const key of keys) {{
+            let nested = null;
+            try {{ nested = exp[key]; }} catch (e) {{ continue; }}
+            const hit = tryCandidate(nested);
+            if (hit && hit.__ok) {{
+              window.__ncm_ball_player_controller__ = nested;
+              return hit;
+            }}
+            if (hit && hit.__error === "SONG_CHANGED") songChanged = hit;
+          }}
+        }}
+      }}
+      return songChanged || {{__error:"ACTION_NOT_FOUND"}};
+    }})()
+    """
+
+    result = _evaluate(port, expression)
+    if isinstance(result, dict) and result.get("__ok"):
+        return
+    if isinstance(result, dict) and result.get("__error") == "SONG_CHANGED":
+        raise RuntimeError("歌曲已经切换，已取消本次播放器控制。")
+    raise RuntimeError("当前网易云版本不支持这项播放器控制。")
+
+
+def set_player_volume(
+    port: int,
+    volume_percent: int,
+    expected_song_id: int,
+) -> None:
+    volume_percent = max(0, min(100, int(volume_percent)))
+    _dispatch_player_action(
+        port,
+        "setVolume",
+        {"volume": volume_percent / 100.0},
+        expected_song_id,
+    )
+
+
+def seek_player(
+    port: int,
+    position_seconds: float,
+    expected_song_id: int,
+) -> None:
+    position_seconds = max(0.0, float(position_seconds))
+    _dispatch_player_action(
+        port,
+        "setPlayingPosition",
+        {"duration": position_seconds},
+        expected_song_id,
+    )
 
 
 def read_current_track(port: int = 9223) -> Track:

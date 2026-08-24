@@ -1,0 +1,17 @@
+.runtime/
+.cache/
+.build-cache/
+vendor/
+build/
+dist/
+release/
+*.spec
+.pytest_cache/
+__pycache__/
+*.pyc
+data/*
+!data/.gitkeep
+*.log
+*.dpapi
+.vscode/
+.idea/

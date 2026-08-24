@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $Root = Split-Path -Parent $PSScriptRoot
@@ -10,16 +10,17 @@ $BuildDir = Join-Path $Root 'build'; $DistDir = Join-Path $Root 'dist'; $Release
 Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $BuildDir, $DistDir
 New-Item -ItemType Directory -Force -Path $ReleaseDir, $TempDir | Out-Null
 Write-Host '[1/4] Building Windows GUI EXE...' -ForegroundColor Cyan
-python -m PyInstaller --noconfirm --clean --windowed --onedir --name NCMFavoriteBall --icon (Join-Path $Root 'assets\app_icon.ico') --add-data ((Join-Path $Root 'assets') + ';assets') --hidden-import winrt.windows.foundation --hidden-import winrt.windows.media.control (Join-Path $Root 'launcher.py')
+python -m PyInstaller --noconfirm --clean --windowed --onedir --name NCMFavoriteBall --icon (Join-Path $Root 'assets\app_icon.ico') --add-data ((Join-Path $Root 'assets') + ';assets') --hidden-import winrt.windows.foundation --hidden-import winrt.windows.foundation.collections --hidden-import winrt.windows.media.control --hidden-import winrt.windows.storage.streams (Join-Path $Root 'launcher.py')
 if ($LASTEXITCODE -ne 0) { throw 'PyInstaller build failed.' }
 Write-Host '[2/4] Preparing portable Node runtime...' -ForegroundColor Cyan
 $NodeVersion='22.23.2'; $NodeZip=Join-Path $TempDir "node-v$NodeVersion-win-x64.zip"; $NodeFolder="node-v$NodeVersion-win-x64"
 if (-not (Test-Path $NodeZip)) { Invoke-WebRequest -UseBasicParsing -Uri "https://nodejs.org/download/release/v$NodeVersion/$NodeFolder.zip" -OutFile $NodeZip }
 $NodeExtract=Join-Path $TempDir 'node'; Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $NodeExtract; Expand-Archive -Force $NodeZip $NodeExtract; $NodeSource=Join-Path $NodeExtract $NodeFolder
 $RuntimeNode=Join-Path $AppDist '.runtime\node'; New-Item -ItemType Directory -Force -Path $RuntimeNode | Out-Null; Copy-Item (Join-Path $NodeSource 'node.exe') (Join-Path $RuntimeNode 'node.exe') -Force
-Write-Host '[3/4] Preparing api-enhanced sidecar...' -ForegroundColor Cyan
-$ApiZip=Join-Path $TempDir 'api-enhanced-main.zip'; Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced/archive/refs/heads/main.zip' -OutFile $ApiZip
-$ApiExtract=Join-Path $TempDir 'api'; Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $ApiExtract; Expand-Archive -Force $ApiZip $ApiExtract; $ApiSource=Join-Path $ApiExtract 'api-enhanced-main'
+Write-Host '[3/4] Preparing reviewed api-enhanced sidecar...' -ForegroundColor Cyan
+$LocalApi=Join-Path $Root 'vendor\api-enhanced'; if (-not (Test-Path (Join-Path $LocalApi 'app.js'))) { throw 'Reviewed local api-enhanced source is missing.' }
+$ApiSource=Join-Path $TempDir 'api-source'; Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $ApiSource; New-Item -ItemType Directory -Force -Path $ApiSource | Out-Null
+Get-ChildItem -LiteralPath $LocalApi -Force | Where-Object { $_.Name -notin @('node_modules', '.git') } | Copy-Item -Destination $ApiSource -Recurse -Force
 $NpmCmd=Join-Path $NodeSource 'npm.cmd'; Push-Location $ApiSource; try { $env:HUSKY='0'; & $NpmCmd install --omit=dev --ignore-scripts --no-audit --no-fund; if ($LASTEXITCODE -ne 0) { throw 'api-enhanced npm install failed.' } } finally { Pop-Location }
 $Vendor=Join-Path $AppDist 'vendor\api-enhanced'; New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Vendor) | Out-Null; Copy-Item $ApiSource $Vendor -Recurse -Force
 $ThirdParty=Join-Path $AppDist 'THIRD_PARTY_LICENSES'; New-Item -ItemType Directory -Force -Path $ThirdParty | Out-Null; if (Test-Path (Join-Path $ApiSource 'LICENSE')) { Copy-Item (Join-Path $ApiSource 'LICENSE') (Join-Path $ThirdParty 'api-enhanced-LICENSE.txt') -Force }

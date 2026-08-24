@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from io import BytesIO
+from pathlib import Path
 import time
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -8,7 +10,7 @@ import requests
 
 from .config import Config
 from .models import Playlist, Track
-from .song_matcher import artists_of, choose_best
+from .song_matcher import artists_of, choose_best, strict_candidate_match
 
 
 class NeteaseApiError(RuntimeError):
@@ -22,6 +24,10 @@ class NeteaseApi:
         # QR login is stateful. Keep one HTTP session for key/create/check
         # and all later API calls.
         self.session = requests.Session()
+
+        # This session talks only to the local api-enhanced HTTP server.
+        # Do not let Windows/system proxy variables hijack 127.0.0.1.
+        self.session.trust_env = False
 
     def _request(
         self,
@@ -56,6 +62,40 @@ class NeteaseApi:
         if not isinstance(payload, dict):
             raise NeteaseApiError("网易云 API 返回格式异常。")
 
+        return payload
+
+    def _upload_request(
+        self,
+        path: str,
+        *,
+        params: dict[str, Any],
+        files: dict[str, tuple[str, bytes, str]],
+        timeout: float = 30.0,
+    ) -> dict[str, Any]:
+        query = dict(params)
+        query.setdefault("timestamp", int(time.time() * 1000))
+
+        cookie = self.config.get_cookie()
+        if not cookie:
+            raise NeteaseApiError("尚未登录网易云收藏服务。")
+        query["cookie"] = cookie
+
+        try:
+            response = self.session.post(
+                f"{self.config.api_base_url}{path}",
+                params=query,
+                files=files,
+                timeout=timeout,
+            )
+            response.raise_for_status()
+            payload = response.json()
+        except requests.RequestException as exc:
+            raise NeteaseApiError("歌单封面上传服务暂时不可用。") from exc
+        except ValueError as exc:
+            raise NeteaseApiError("歌单封面上传服务返回了无效数据。") from exc
+
+        if not isinstance(payload, dict):
+            raise NeteaseApiError("网易云封面上传返回格式异常。")
         return payload
 
     def api_online(self) -> bool:
@@ -299,6 +339,153 @@ class NeteaseApi:
 
         return owned
 
+    @staticmethod
+    def _ensure_success(payload: dict[str, Any], action: str) -> None:
+        raw_code = payload.get("code")
+        if raw_code is None:
+            raise NeteaseApiError(f"{action}失败：网易云没有返回状态码。")
+        try:
+            code = int(raw_code)
+        except (TypeError, ValueError):
+            raise NeteaseApiError(f"{action}失败：网易云返回了无效状态码。")
+        if code in (0, 200):
+            return
+
+        message = str(
+            payload.get("message")
+            or payload.get("msg")
+            or f"code={code}"
+        )
+        raise NeteaseApiError(f"{action}失败：{message}")
+
+    @staticmethod
+    def _prepare_playlist_cover(path: str) -> tuple[bytes, int]:
+        source = Path(str(path or "")).expanduser()
+        if not source.is_file():
+            raise NeteaseApiError("选择的歌单封面文件不存在。")
+        if source.stat().st_size > 30 * 1024 * 1024:
+            raise NeteaseApiError("歌单封面文件不能超过 30 MB。")
+
+        try:
+            from PIL import Image, ImageOps
+
+            with Image.open(source) as opened:
+                image = ImageOps.exif_transpose(opened)
+                image.load()
+
+            if image.width <= 0 or image.height <= 0:
+                raise ValueError("empty image")
+
+            side = min(image.width, image.height)
+            left = (image.width - side) // 2
+            top = (image.height - side) // 2
+            image = image.crop((left, top, left + side, top + side))
+
+            output_size = min(side, 1000)
+            if image.size != (output_size, output_size):
+                image = image.resize(
+                    (output_size, output_size),
+                    Image.Resampling.LANCZOS,
+                )
+
+            rgba = image.convert("RGBA")
+            rgb = Image.new("RGB", rgba.size, "white")
+            rgb.paste(rgba, mask=rgba.getchannel("A"))
+
+            output = BytesIO()
+            rgb.save(output, format="JPEG", quality=92, optimize=True)
+            return output.getvalue(), output_size
+        except NeteaseApiError:
+            raise
+        except Exception as exc:
+            raise NeteaseApiError(
+                "无法读取这张图片，请选择有效的 JPG、PNG 或 WebP 文件。"
+            ) from exc
+
+    def create_playlist(
+        self,
+        name: str,
+        description: str = "",
+        cover_path: str = "",
+    ) -> dict[str, Any]:
+        name = str(name or "").strip()
+        description = str(description or "").strip()
+        cover_path = str(cover_path or "").strip()
+
+        if not name:
+            raise NeteaseApiError("请输入歌单名称。")
+        if len(name) > 40:
+            raise NeteaseApiError("歌单名称不能超过 40 个字符。")
+        if len(description) > 1000:
+            raise NeteaseApiError("歌单描述不能超过 1000 个字符。")
+
+        payload = self._request(
+            "/playlist/create",
+            params={
+                "name": name,
+                "privacy": 0,
+                "type": "NORMAL",
+            },
+            auth=True,
+        )
+        self._ensure_success(payload, "创建歌单")
+
+        raw_playlist = payload.get("playlist") or {}
+        if not isinstance(raw_playlist, dict):
+            raw_playlist = {}
+        raw_id = raw_playlist.get("id") or payload.get("id")
+        try:
+            playlist_id = int(raw_id or 0)
+        except (TypeError, ValueError):
+            playlist_id = 0
+        if playlist_id <= 0:
+            raise NeteaseApiError("歌单已提交创建，但网易云没有返回歌单 ID。")
+
+        warnings: list[str] = []
+
+        if description:
+            try:
+                desc_payload = self._request(
+                    "/playlist/desc/update",
+                    params={"id": playlist_id, "desc": description},
+                    auth=True,
+                )
+                self._ensure_success(desc_payload, "更新歌单描述")
+            except Exception as exc:
+                warnings.append(str(exc).strip() or "歌单描述更新失败。")
+
+        if cover_path:
+            try:
+                image_data, image_size = self._prepare_playlist_cover(cover_path)
+                cover_payload = self._upload_request(
+                    "/playlist/cover/update",
+                    params={
+                        "id": playlist_id,
+                        "imgSize": image_size,
+                        "imgX": 0,
+                        "imgY": 0,
+                    },
+                    files={
+                        "imgFile": (
+                            "playlist-cover.jpg",
+                            image_data,
+                            "image/jpeg",
+                        )
+                    },
+                )
+                self._ensure_success(cover_payload, "上传歌单封面")
+            except Exception as exc:
+                warnings.append(str(exc).strip() or "歌单封面上传失败。")
+
+        return {
+            "playlist": Playlist(
+                id=playlist_id,
+                name=str(raw_playlist.get("name") or name),
+                track_count=int(raw_playlist.get("trackCount") or 0),
+            ),
+            "warnings": warnings,
+        }
+
     def _verify_playlist_writable(self, playlist_id: int) -> None:
         """
         Verify playlist ownership immediately before a write operation.
@@ -386,13 +573,15 @@ class NeteaseApi:
                     continue
 
                 seen.add(song_id)
-                candidates.append(song)
+                if strict_candidate_match(track, song):
+                    candidates.append(song)
 
         best, score = choose_best(track, candidates)
 
-        if best is None or score < 0.72:
+        if best is None:
             raise NeteaseApiError(
-                f"无法可靠匹配当前歌曲（最佳匹配 {score:.0%}），已取消收藏。"
+                "没有找到标题、完整歌手组合和专辑均一致的网易云歌曲，"
+                "已取消收藏。"
             )
 
         return best, score
@@ -485,14 +674,13 @@ class NeteaseApi:
         )
 
     def _song_exists(self, song_id: int) -> bool:
-        try:
-            payload = self._request(
-                "/song/detail",
-                params={"ids": str(int(song_id))},
-                auth=True,
-            )
-        except Exception:
-            return False
+        # A transport/auth failure is not evidence that the song does not
+        # exist. Let it abort the write instead of falling back to a guess.
+        payload = self._request(
+            "/song/detail",
+            params={"ids": str(int(song_id))},
+            auth=True,
+        )
 
         songs = payload.get("songs") or []
 

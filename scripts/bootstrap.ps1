@@ -218,7 +218,7 @@ function Ensure-Api {
 
 try {
     Write-Host ""
-    Write-Host "NCM Favorite Ball 1.2.1" -ForegroundColor White
+    Write-Host "NCM Favorite Ball 1.2.16" -ForegroundColor White
     Write-Host "第一次启动会自动准备便携运行环境；之后启动会直接复用。" -ForegroundColor DarkGray
     Write-Host ""
 

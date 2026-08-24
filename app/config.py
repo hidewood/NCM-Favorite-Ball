@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import ctypes
 import json
+import os
 import sys
 from ctypes import wintypes
 from pathlib import Path
@@ -33,6 +34,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "ball_y": None,
     "cloudmusic_exe": "",
     "auto_launch_netease": True,
+    "auto_precise_recognition": True,
+    "theme_mode": "light",
     "recent_playlist_ids": [],
 }
 
@@ -156,10 +159,12 @@ class Config:
 
     def save(self) -> None:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
-        CONFIG_FILE.write_text(
+        temporary = CONFIG_FILE.with_suffix(".json.tmp")
+        temporary.write_text(
             json.dumps(self.data, ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
+        os.replace(temporary, CONFIG_FILE)
 
     @property
     def api_base_url(self) -> str:
@@ -192,6 +197,29 @@ class Config:
     @property
     def auto_launch_netease(self) -> bool:
         return bool(self.data.get("auto_launch_netease", True))
+
+    @property
+    def auto_precise_recognition(self) -> bool:
+        return bool(self.data.get("auto_precise_recognition", True))
+
+    def set_auto_precise_recognition(self, enabled: bool) -> None:
+        value = bool(enabled)
+        if value != self.auto_precise_recognition:
+            self.data["auto_precise_recognition"] = value
+            self.save()
+
+    @property
+    def theme_mode(self) -> str:
+        value = str(self.data.get("theme_mode") or "light").lower()
+        return value if value in {"light", "dark", "lake"} else "light"
+
+    def set_theme_mode(self, mode: str) -> None:
+        value = str(mode or "light").lower()
+        if value not in {"light", "dark", "lake"}:
+            value = "light"
+        if value != self.theme_mode:
+            self.data["theme_mode"] = value
+            self.save()
 
     def set_cloudmusic_exe(self, path: str) -> None:
         normalized = str(Path(path).resolve()) if path else ""
@@ -233,7 +261,9 @@ class Config:
         if not cookie:
             raise ValueError("Cookie 为空。")
         DATA_DIR.mkdir(parents=True, exist_ok=True)
-        COOKIE_FILE.write_bytes(base64.b64encode(_protect(cookie.encode("utf-8"))))
+        temporary = COOKIE_FILE.with_suffix(".dpapi.tmp")
+        temporary.write_bytes(base64.b64encode(_protect(cookie.encode("utf-8"))))
+        os.replace(temporary, COOKIE_FILE)
 
     def clear_cookie(self) -> None:
         try:

@@ -10,7 +10,7 @@ PROCESS_NAMES = {"cloudmusic.exe", "neteasecloudmusic.exe"}
 
 def _is_match(name: str) -> bool:
     name = (name or "").lower()
-    return name in PROCESS_NAMES or ("cloudmusic" in name and name.endswith(".exe"))
+    return name in PROCESS_NAMES
 
 
 def iter_netease_processes():

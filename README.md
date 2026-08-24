@@ -1,162 +1,102 @@
 # NCM Favorite Ball
 
-<p align="center">
-  <img src="assets/floating_cat.png" width="128" alt="NCM Favorite Ball mascot">
-</p>
+Windows 下的网易云音乐悬浮球与收藏助手。当前版本：**v1.2.21**。
 
-<p align="center">
-  <b>一个轻量的 Windows 网易云音乐桌面收藏助手。</b><br>
-  网易云运行时自动出现悬浮猫猫，点击即可查看当前歌曲、切歌并一键收藏到自己的歌单。
-</p>
+它会在网易云音乐运行时显示一个轻量悬浮球。打开面板后，可以查看当前歌曲、控制播放、调整网易云内部音量、拖动播放进度、选择歌单并收藏歌曲。
 
-> 当前版本：**v1.2.1**  
-> 平台：**Windows 10 / 11**
+## 功能
 
-## ✨ 功能
+- Apple Music MiniPlayer 风格的紧凑播放面板
+- 浅色、深色、湖光三种主题，主题选择会持久保存
+- 当前歌曲识别：网易云客户端本地控制通道、窗口标题、Windows 媒体会话逐级回退
+- 播放/暂停、上一首、下一首、进度拖动和网易云内部音量调节
+- 网易云客户端直接提供的歌曲封面优先显示
+- 严格封面匹配：精确歌曲 ID、专辑和完整歌手组合优先；无法唯一确定时显示占位图，不猜测图片
+- 封面缓存按精确歌曲 ID 或规范化源 URL 隔离，使用 `_original_v6` 代次
+- 搜索并收藏到自己的歌单
+- 新建歌单：支持名称、描述和自定义封面；不上传图片时沿用网易云自动封面
+- 原始封面下载，保留源文件格式
+- 开机联动、单实例启动和本地 API 服务自动恢复
+- 自动脱敏/轮转 API 日志，自动清理停用的旧封面缓存和超额缓存
 
-- 🐱 **透明异形悬浮猫猫**：网易云启动后自动出现，可拖动、左键打开、右键菜单。
-- 🎵 **当前歌曲识别**：优先使用窗口标题，必要时回退到 Windows 媒体会话；支持可选 CDP 精确识别。
-- 🖼️ **高清封面**：异步加载、内存缓存、磁盘缓存、高 DPI 渲染。
-- ❤️ **一键收藏**：扫码登录网易云后，将当前歌曲加入自己创建的歌单。
-- 🔎 **歌单搜索**：支持最近使用歌单优先显示，收藏后保持原滚动位置。
-- ⏮️ **播放器控制**：上一首 / 播放暂停 / 下一首。
-- 🚀 **开机联动**：Windows 登录后静默等待网易云，网易云启动时自动出现悬浮球。
-- 🔐 **本地隐私**：网易云 Cookie 使用 Windows DPAPI 加密保存，不以明文存储。
+## 快速开始
 
-## 📸 界面说明
+### 源码模式
 
-主面板包含：
-
-```text
-当前歌曲封面 + 歌名 / 歌手 + 播放控制
-                ↓
-             搜索歌单
-                ↓
-        自建歌单列表 / 最近使用
-                ↓
-           点击歌单即可收藏
-```
-
-悬浮图标素材位于：
-
-```text
-assets/floating_cat.png
-```
-
-## 🚀 快速开始
-
-### 方式一：直接使用源码便携模式
-
-下载源码并解压，在 Windows 上双击：
+在 Windows 上双击：
 
 ```text
 Start_NCMFavoriteBall.bat
 ```
 
-第一次运行会自动在项目目录准备：
+首次启动会在项目目录准备便携 Python、Node.js、网易云 API sidecar 及 Python 依赖。以后启动会复用这些内容。
 
-- Portable Python
-- Portable Node.js
-- `api-enhanced`
-- Python 依赖
+### Windows 便携包
 
-准备完成后，以后再次启动会直接复用这些本地环境。
-
-> `.runtime/`、`.cache/`、`vendor/` 均为运行时生成目录，不需要提交到 Git。
-
-### 方式二：使用 GitHub Actions 生成 Windows 便携包
-
-仓库已经包含：
-
-```text
-.github/workflows/build-windows.yml
-```
-
-进入 GitHub 仓库：
-
-```text
-Actions
-→ Build Windows Portable
-→ Run workflow
-```
-
-构建完成后，从 Artifacts 下载 Windows 便携 ZIP。
-
-也可以通过推送 `v*` tag 触发构建。
-
-## 🧰 本地构建 Windows Release
-
-在 Windows 上安装 Python 3.12 后运行：
-
-```text
-Build_Windows_Release.bat
-```
-
-脚本会使用 PyInstaller 构建 `onedir` Windows GUI 程序，并准备便携 Node.js 与 `api-enhanced` sidecar。
-
-构建产物：
-
-```text
-release/
-└─ NCMFavoriteBall-<version>-win-x64.zip
-```
-
-解压后的使用入口：
+从 GitHub Releases 下载 `NCMFavoriteBall-v<version>-windows-portable.zip`，解压后直接运行：
 
 ```text
 NCMFavoriteBall.exe
 ```
 
-## 📂 项目结构
+请保留整个解压目录。用户配置、加密登录凭据、封面缓存和日志写入 `data/`。
+
+## 当前歌曲与封面
+
+如果网易云客户端本身暴露了本地 Chromium 控制通道，工具可以读取精确歌曲 ID、专辑和客户端封面。推荐使用带以下参数的网易云启动方式：
 
 ```text
-NCMFavoriteBall/
-├─ app/                         # Python 主程序
-│  ├─ ui.py                    # UI / 悬浮球 / 主面板
-│  ├─ media_session.py         # 当前歌曲识别与媒体控制
-│  ├─ netease_api.py           # 网易云本地 API 封装
-│  ├─ cover_service.py         # 封面加载与缓存
-│  ├─ autostart.py             # Windows 开机联动
-│  └─ ...
-├─ assets/
-│  ├─ floating_cat.png         # 悬浮猫猫
-│  └─ app_icon.ico             # Windows EXE 图标
-├─ scripts/
-│  ├─ bootstrap.ps1            # 首次运行环境准备
-│  ├─ build_release.ps1        # Windows Release 构建
-│  └─ ...
-├─ tests/
-├─ .github/workflows/
-│  └─ build-windows.yml
-├─ data/                       # 用户本地数据（Git 中保持为空）
-├─ launcher.py
-├─ startup_watcher.py
-├─ Start_NCMFavoriteBall.bat
-├─ Build_Windows_Release.bat
-├─ requirements.txt
-└─ README.md
+--remote-debugging-address=127.0.0.1
+--remote-debugging-port=9223
 ```
 
-## 🔐 数据与隐私
+工具只绑定 localhost，不向局域网或公网开放。普通方式启动网易云时，悬浮球仍会尝试读取窗口标题和 Windows 媒体会话；这些来源可能没有精确 ID，因此封面会在无法可靠确认时保留占位图。
 
-运行时数据保存在项目目录下的 `data/`：
+封面来源顺序：
+
+```text
+网易云客户端可信封面 URL / 缩略图
+        ↓
+精确网易云歌曲 ID 的 /song/detail
+        ↓
+严格的标题 + 完整歌手组合 + 专辑搜索匹配
+```
+
+同名、同歌手但属于不同发行版本的候选若使用不同封面，会被判定为歧义，不会错误显示其他版本的图片。第三方图片搜索不会参与封面获取。
+
+## 播放控制
+
+进度条和音量条控制的是网易云客户端内部状态，不会改变 Windows 系统音量。它们依赖精确的本地控制通道；通道不可用或客户端未暴露兼容动作时，控件会自动禁用，不会用鼠标模拟或误控制其他播放器。
+
+## 数据与隐私
 
 ```text
 data/
-├─ config.json                 # 普通设置
-├─ netease_cookie.dpapi        # DPAPI 加密 Cookie
+├─ config.json                 # 普通设置与主题选择
+├─ netease_cookie.dpapi        # Windows DPAPI 加密 Cookie
 ├─ covers/                     # 封面缓存
+├─ downloaded_covers/          # 用户主动下载的原始封面
 ├─ api.log                     # 本地 API 日志
-└─ app_startup.log             # 启动日志
+└─ app_startup.log             # 启动诊断日志
 ```
 
-这些文件已通过 `.gitignore` 排除，不应上传到 GitHub。
+Cookie 不以明文保存，复制到其他 Windows 用户或设备后通常需要重新扫码登录。自动维护只处理 `data/covers` 和 API 日志；用户主动下载到 `data/downloaded_covers` 的文件不会被自动删除。
 
-`netease_cookie.dpapi` 由 Windows DPAPI 加密，通常只能由原 Windows 用户在原设备环境中解密。因此复制程序到另一台电脑后，需要重新扫码登录。
+## 诊断与开发
 
-## 🧪 测试
+常用脚本：
 
-安装 Python 依赖后：
+```text
+Diagnose.bat                       基础环境、CDP、登录和日志诊断
+Diagnose_CurrentSong.bat           当前歌曲与播放器 Store 诊断
+Diagnose_ApiService.bat            本地 API 服务诊断
+Enable_AutoStart.bat               开启开机联动
+Disable_AutoStart.bat              关闭开机联动
+Restart_After_Update.bat            更新后重启悬浮球
+Build_Windows_Release.bat           构建 Windows 便携 ZIP
+```
+
+运行测试：
 
 ```powershell
 python -m pip install -r requirements.txt
@@ -164,51 +104,6 @@ python -m pip install pytest
 python -m pytest -q
 ```
 
-## 🛠️ 常用脚本
+项目使用 [NeteaseCloudMusicApiEnhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced) 提供本地网易云接口。该项目不是网易云音乐官方项目，网易云客户端更新后本地控制通道可能需要适配。
 
-```text
-Start_NCMFavoriteBall.bat      启动程序 / 首次准备运行环境
-Restart_After_Update.bat       更新文件后重启收藏工具
-Enable_AutoStart.bat           开启 Windows 开机联动
-Disable_AutoStart.bat          关闭 Windows 开机联动
-Diagnose.bat                   基础诊断
-Diagnose_WindowTitle.bat       当前歌曲窗口标题诊断
-Diagnose_CurrentSong.bat       CDP / Store 高级诊断
-Build_Windows_Release.bat      构建 Windows Release
-```
-
-## 📦 第三方依赖
-
-本项目的扫码登录、歌单读取和收藏功能使用：
-
-```text
-NeteaseCloudMusicApiEnhanced / api-enhanced
-```
-
-第三方说明见：
-
-```text
-THIRD_PARTY_NOTICES.md
-```
-
-Windows Release 构建脚本会将上游许可证复制到发行包的：
-
-```text
-THIRD_PARTY_LICENSES/
-```
-
-## ⚠️ 说明
-
-- 本项目不是网易云音乐官方项目。
-- 网易云客户端更新后，当前歌曲识别或内部接口可能发生变化。
-- 本工具仅作为个人桌面效率工具使用。
-
-## 📜 License
-
-当前仓库**尚未选择项目自身的开源许可证**。
-
-如果准备公开发布，建议在确认代码与图片素材授权后添加 `LICENSE`。如果希望允许他人自由使用、修改与分发，可以考虑 MIT License。
-
----
-
-如果你觉得这个小工具有用，欢迎提交 Issue / Pull Request。
+更多版本记录见 [CHANGELOG.md](CHANGELOG.md)。

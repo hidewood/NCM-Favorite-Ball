@@ -1,13 +1,79 @@
 from __future__ import annotations
 
 import asyncio
+import re
 
 from .cloudmusic_control import cdp_port_open, read_current_track
 from .config import Config
 from .models import Track
+from .song_matcher import normalize_loose
 from .window_title_reader import read_current_track_from_title, send_global_media_key, send_media_appcommand
 
 SOURCE_HINTS = ("cloudmusic", "netease", "music.163", "163music")
+MAX_THUMBNAIL_BYTES = 20 * 1024 * 1024
+
+
+def _is_netease_session(session) -> bool:
+    source = (
+        getattr(session, "source_app_user_model_id", "")
+        or ""
+    ).lower()
+    return any(hint in source for hint in SOURCE_HINTS)
+
+
+def _normalized_artist(value: str) -> str:
+    value = normalize_loose(value)
+    return " ".join(re.sub(r"[,，&、;；]+", " ", value).split())
+
+
+def _matches_reference(reference: Track | None, title: str, artist: str) -> bool:
+    if reference is None:
+        return True
+    if normalize_loose(reference.title) != normalize_loose(title):
+        return False
+    if reference.artist:
+        return bool(artist) and (
+            _normalized_artist(reference.artist) == _normalized_artist(artist)
+        )
+    return True
+
+
+async def _thumbnail_bytes(properties) -> bytes:
+    thumbnail = getattr(properties, "thumbnail", None)
+    if thumbnail is None:
+        return b""
+
+    stream = None
+    reader = None
+    try:
+        from winrt.windows.storage.streams import DataReader
+
+        stream = await thumbnail.open_read_async()
+        size = int(getattr(stream, "size", 0) or 0)
+        if size <= 0 or size > MAX_THUMBNAIL_BYTES:
+            return b""
+
+        reader = DataReader(stream.get_input_stream_at(0))
+        loaded = int(await reader.load_async(size))
+        if loaded <= 0 or loaded > MAX_THUMBNAIL_BYTES:
+            return b""
+
+        data = bytearray(loaded)
+        reader.read_bytes(data)
+        return bytes(data)
+    except Exception:
+        return b""
+    finally:
+        if reader is not None:
+            try:
+                reader.close()
+            except Exception:
+                pass
+        if stream is not None:
+            try:
+                stream.close()
+            except Exception:
+                pass
 
 async def _manager_and_candidates():
     from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager
@@ -24,17 +90,26 @@ async def _manager_and_candidates():
     candidates.extend(s for s in others if s not in candidates)
     return manager, candidates
 
-async def _windows_media_track_async() -> Track:
+async def _windows_media_track_async(reference: Track | None = None) -> Track:
     _, candidates = await _manager_and_candidates()
     for session in candidates:
+        if not _is_netease_session(session):
+            continue
         try:
             props = await session.try_get_media_properties_async()
             title = (props.title or "").strip()
-            if title:
-                return Track(title=title, artist=(props.artist or "").strip(), album=(props.album_title or "").strip(), source="windows-media")
+            artist = (props.artist or "").strip()
+            if title and _matches_reference(reference, title, artist):
+                return Track(
+                    title=title,
+                    artist=artist or (reference.artist if reference else ""),
+                    album=(props.album_title or "").strip(),
+                    source="netease-windows-media",
+                    cover_data=await _thumbnail_bytes(props),
+                )
         except Exception:
             continue
-    raise RuntimeError("Windows 媒体会话中没有当前歌曲。")
+    raise RuntimeError("Windows 媒体会话中没有匹配的网易云当前歌曲。")
 
 async def _control_windows_media_async(action: str) -> bool:
     """
@@ -100,8 +175,14 @@ def get_now_playing(config: Config) -> Track:
     if cdp_port_open(config.cdp_port, timeout=0.03):
         try: return read_current_track(config.cdp_port)
         except Exception as exc: errors.append(f"CDP: {exc}")
-    try: return read_current_track_from_title()
-    except Exception as exc: errors.append(f"窗口标题: {exc}")
-    try: return asyncio.run(_windows_media_track_async())
+    window_track = None
+    try:
+        window_track = read_current_track_from_title()
+    except Exception as exc:
+        errors.append(f"窗口标题: {exc}")
+    try:
+        return asyncio.run(_windows_media_track_async(window_track))
     except Exception as exc: errors.append(f"Windows媒体会话: {exc}")
+    if window_track is not None:
+        return window_track
     raise RuntimeError("未读取到当前歌曲。" + " / ".join(errors[-2:]))

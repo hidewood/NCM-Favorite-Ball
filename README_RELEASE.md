@@ -1,3 +1,6 @@
-NCM Favorite Ball 1.2.0
+NCM Favorite Ball 1.2.21
 
 直接运行 NCMFavoriteBall.exe。请保留整个解压目录；用户数据写入 data/。
+
+本版本包含浅色、深色、湖光三种主题，播放进度与网易云内部音量控制，
+严格封面匹配，以及支持描述和自定义封面的歌单创建功能。
