@@ -78,11 +78,11 @@ v1.2.22 将弹窗改为透明顶层画布与实体圆角内层的双层结构，
 ### 方式一：Windows 便携版（推荐）
 
 1. 打开 [Releases](https://github.com/hidewood/NCM-Favorite-Ball/releases/latest)。
-2. 下载 `NCMFavoriteBall-v<version>-windows-portable.zip`。
+2. 下载当前版本的 `NCMFavoriteBall-v1.2.22-windows-portable.zip`。
 3. 解压到一个固定目录。
 4. 运行 `NCMFavoriteBall.exe`。
 
-请保留整个解压目录，不要只复制 EXE。Node 运行时、本地 API sidecar 和依赖文件都包含在便携目录中。
+便携版已经包含 GUI、本地 API sidecar 和 Node 运行时，不要求系统预装 Python、Node.js 或 Git。请保留整个解压目录，不要只复制 EXE；程序更新或迁移前建议先备份 `data/`。
 
 ### 方式二：源码便携模式
 
@@ -100,7 +100,7 @@ Start_NCMFavoriteBall.bat
 - NeteaseCloudMusicApiEnhanced sidecar
 - 本地 API 的 Node 依赖
 
-准备完成后会复用本地环境，不要求系统预先安装 Git 或 Node.js。
+准备完成后会复用本地环境，不要求系统预先安装 Git 或 Node.js。首次准备需要联网下载运行环境和依赖，并会生成被 Git 忽略的 `.runtime/`、`.cache/` 与 `vendor/` 目录。
 
 ## 使用流程
 
@@ -125,6 +125,8 @@ Start_NCMFavoriteBall.bat
 - 🟢 绿色：网易云精确歌曲识别与控制通道正常。
 - 🟠 橙色：网易云正在运行，但精确通道未开启；部分信息和控制会降级。
 
+右键点击悬浮球可以扫码登录、开关自动精确识别、开关 Windows 登录联动，以及手动重启网易云并启用精确识别。启用登录联动后，工具会静默等待网易云启动，不会在开机时强制打开网易云。
+
 ## 歌曲识别与封面策略
 
 ### 当前歌曲识别
@@ -148,6 +150,8 @@ Start_NCMFavoriteBall.bat
 
 该控制通道仅绑定 `127.0.0.1`，不会向局域网或公网开放。普通方式启动网易云时，基础识别与收藏仍会尽量工作，但精确控制可能被禁用。
 
+如果不想每次分别启动两个程序，可以先正常运行一次源码版，再执行 `Create_Integrated_CloudMusic_Shortcut.bat`。桌面上的“网易云音乐 + 收藏球”快捷方式会在网易云尚未运行时直接以精确识别参数启动客户端，同时启动收藏球，避免可见的关闭再打开过程。
+
 ### 封面来源
 
 ```text
@@ -165,12 +169,15 @@ Start_NCMFavoriteBall.bat
 - 不使用第三方图片搜索。
 - 同名同歌手但不同发行版本若使用不同封面，会判定为歧义。
 - 多个候选只有在指向同一封面时才允许显示。
-- 封面缓存按精确歌曲 ID 或规范化源 URL 隔离。
-- “下载封面”使用同一套严格解析规则，不会保存猜测图片。
+- 有专辑信息时，只接受完整歌手组合和专辑同时匹配的候选。
+- 封面缓存按精确歌曲 ID 或规范化源 URL 隔离，不同发行版本不会共用错误缓存。
+- “下载原始封面”使用同一套严格解析规则，不会保存猜测图片。
 
 ## 歌单与收藏
 
 扫码登录只用于读取账号信息、管理自己的歌单和执行收藏。二维码状态会在界面中显示：等待扫码、等待手机确认、登录成功或失败。
+
+歌单列表支持关键词过滤，并优先显示最近使用的歌单。点击目标歌单即可收藏当前歌曲；当客户端提供的歌曲 ID 不可直接使用时，收藏流程会通过独立的歌曲匹配逻辑尝试校正，不会影响严格封面规则。
 
 新建歌单支持：
 
@@ -216,6 +223,8 @@ DPAPI 加密内容通常只能由原 Windows 用户在原设备环境中解密�
 | `Diagnose.bat` | 基础环境、网易云进程、控制通道和登录状态诊断 |
 | `Diagnose_CurrentSong.bat` | 当前歌曲和网易云播放器 Store 诊断 |
 | `Diagnose_ApiService.bat` | 本地收藏 API 服务诊断 |
+| `Diagnose_WindowTitle.bat` | 网易云窗口标题回退识别诊断 |
+| `Create_Integrated_CloudMusic_Shortcut.bat` | 创建“网易云音乐 + 收藏球”桌面快捷方式 |
 | `Build_Windows_Release.bat` | 构建 Windows 便携 ZIP |
 
 ## 开发与构建
@@ -302,7 +311,7 @@ NCM-Favorite-Ball/
 ├─ assets/                     # 猫猫素材与应用图标
 ├─ scripts/                    # 启动、诊断和 Release 构建脚本
 ├─ tests/                      # 自动化测试
-├─ vendor/api-enhanced/        # 经审查的本地 API sidecar 源码
+├─ vendor/api-enhanced/        # 源码模式首次启动时下载的本地 API（Git 中排除）
 ├─ data/                       # 用户数据，Git 中排除
 ├─ launcher.py
 ├─ startup_watcher.py
