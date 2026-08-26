@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import base64
+import ctypes
+import ctypes.wintypes
 import hashlib
 import io
 import os
@@ -8,10 +10,11 @@ from pathlib import Path
 from typing import Iterable
 
 import qrcode
-from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, QThreadPool, QTimer, Signal
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF, QRegion
 from PySide6.QtWidgets import (
     QApplication,
+    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFileDialog,
@@ -53,6 +56,22 @@ from .process_watcher import is_netease_running, running_executable
 from .runtime_manager import ApiServerManager
 from .worker import FunctionWorker
 
+
+WALLPAPER_DIR = Path(r"C:\Users\HIDE\Pictures\Cat Wallpaper")
+DEFAULT_WALLPAPER = WALLPAPER_DIR / "【哲风壁纸】交通锥-城市街道.png"
+WALLPAPER_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
+
+WM_NCHITTEST = 0x0084
+HTCLIENT = 1
+HTCAPTION = 2
+HTLEFT = 10
+HTRIGHT = 11
+HTTOP = 12
+HTTOPLEFT = 13
+HTTOPRIGHT = 14
+HTBOTTOM = 15
+HTBOTTOMLEFT = 16
+HTBOTTOMRIGHT = 17
 
 RED = "#FF3B30"
 ERROR = "#FF3B30"
@@ -418,27 +437,27 @@ class VolumeButton(QPushButton):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing, True)
-        color = QColor(TEXT if self.isEnabled() else MUTED)
-        painter.setPen(QPen(color, 1.8, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        color = QColor("#F9FCFF") if self.isEnabled() else QColor(226, 234, 246, 168)
+        painter.setPen(QPen(color, 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
         painter.setBrush(color)
 
         speaker = QPolygonF([
-            QPointF(7, 13),
-            QPointF(11, 13),
-            QPointF(16, 9),
-            QPointF(16, 21),
-            QPointF(11, 17),
-            QPointF(7, 17),
+            QPointF(6, 12),
+            QPointF(11, 12),
+            QPointF(17, 8),
+            QPointF(17, 22),
+            QPointF(11, 18),
+            QPointF(6, 18),
         ])
         painter.drawPolygon(speaker)
         if self._volume == 0:
-            painter.drawLine(QPointF(20, 12), QPointF(25, 18))
-            painter.drawLine(QPointF(25, 12), QPointF(20, 18))
+            painter.drawLine(QPointF(20, 11), QPointF(26, 19))
+            painter.drawLine(QPointF(26, 11), QPointF(20, 19))
         else:
             painter.setBrush(Qt.NoBrush)
-            painter.drawArc(QRectF(15, 11, 8, 8), -55 * 16, 110 * 16)
+            painter.drawArc(QRectF(15, 10, 9, 10), -55 * 16, 110 * 16)
             if self._volume >= 55:
-                painter.drawArc(QRectF(14, 8, 14, 14), -48 * 16, 96 * 16)
+                painter.drawArc(QRectF(13, 7, 16, 16), -48 * 16, 96 * 16)
 
 
 class ToolbarIconButton(QPushButton):
@@ -457,7 +476,7 @@ class ToolbarIconButton(QPushButton):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing, True)
-        color = QColor(TEXT if self.isEnabled() else MUTED)
+        color = QColor("#F8FBFF") if self.isEnabled() else QColor(225, 234, 246, 164)
         painter.setPen(QPen(color, 2.0, Qt.SolidLine, Qt.RoundCap))
         center = QPointF(self.width() / 2.0, self.height() / 2.0)
 
@@ -480,6 +499,23 @@ class ToolbarIconButton(QPushButton):
             for swatch, point in swatches:
                 painter.setBrush(swatch)
                 painter.drawEllipse(point, 3.4, 3.4)
+        elif self.action == "pin":
+            painter.setBrush(Qt.NoBrush)
+            painter.drawLine(QPointF(center.x(), center.y() - 8), QPointF(center.x(), center.y() + 2))
+            painter.drawLine(QPointF(center.x() - 5, center.y() - 4), QPointF(center.x() + 5, center.y() - 4))
+            painter.drawLine(QPointF(center.x() - 4, center.y() + 2), QPointF(center.x() + 4, center.y() + 2))
+            painter.drawLine(QPointF(center.x(), center.y() + 2), QPointF(center.x() - 3, center.y() + 8))
+            painter.drawLine(QPointF(center.x(), center.y() + 2), QPointF(center.x() + 3, center.y() + 8))
+        elif self.action == "close":
+            painter.setBrush(Qt.NoBrush)
+            painter.drawLine(
+                QPointF(center.x() - 5.5, center.y() - 5.5),
+                QPointF(center.x() + 5.5, center.y() + 5.5),
+            )
+            painter.drawLine(
+                QPointF(center.x() + 5.5, center.y() - 5.5),
+                QPointF(center.x() - 5.5, center.y() + 5.5),
+            )
         else:
             painter.setPen(Qt.NoPen)
             painter.setBrush(color)
@@ -680,8 +716,13 @@ class MediaControlButton(QPushButton):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing, True)
 
-        color = QColor(TEXT if self.isEnabled() else MUTED)
-        painter.setPen(QPen(color, 2.4, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        color = QColor("#F8FBFF") if self.isEnabled() else QColor(225, 234, 246, 172)
+        if self.action == "toggle":
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 30 if self.isEnabled() else 16))
+            painter.drawEllipse(QRectF(self.width() / 2.0 - 20, self.height() / 2.0 - 20, 40, 40))
+
+        painter.setPen(QPen(color, 2.8, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
         painter.setBrush(color)
 
         cx = self.width() / 2.0
@@ -718,6 +759,70 @@ class MediaControlButton(QPushButton):
                 QPointF(cx - 6, cy + 9),
             ])
             painter.drawPolygon(play)
+
+
+class SidebarNavButton(QPushButton):
+    """Sidebar navigation with vector icons so label fonts stay predictable."""
+
+    def __init__(self, key: str, label: str) -> None:
+        super().__init__("")
+        self.key = key
+        self.label = label
+        self.setObjectName("navButton")
+        self.setFixedHeight(48)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setFocusPolicy(Qt.NoFocus)
+        self.setToolTip(label)
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+
+        active = self.property("active") == "true"
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing, True)
+
+        icon_color = QColor("#FFFFFF") if active else QColor(242, 247, 255, 224)
+        text_color = QColor("#FFFFFF") if active else QColor(242, 247, 255, 230)
+        painter.setPen(QPen(icon_color, 1.9, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        painter.setBrush(Qt.NoBrush)
+
+        icon_rect = QRectF(16, 13, 20, 20)
+        self._draw_icon(painter, icon_rect)
+
+        font = QFont("Microsoft YaHei UI", 11)
+        font.setWeight(QFont.DemiBold if active else QFont.Medium)
+        painter.setFont(font)
+        painter.setPen(text_color)
+        painter.drawText(QRectF(50, 0, self.width() - 58, self.height()), Qt.AlignVCenter | Qt.AlignLeft, self.label)
+
+    def _draw_icon(self, painter: QPainter, rect: QRectF) -> None:
+        x = rect.x()
+        y = rect.y()
+        if self.key == "music":
+            painter.drawLine(QPointF(x + 13, y + 3), QPointF(x + 13, y + 14))
+            painter.drawLine(QPointF(x + 13, y + 3), QPointF(x + 18, y + 5))
+            painter.setBrush(painter.pen().color())
+            painter.drawEllipse(QRectF(x + 5, y + 12, 7, 6))
+            painter.setBrush(Qt.NoBrush)
+        elif self.key == "editor":
+            painter.drawLine(QPointF(x + 5, y + 15), QPointF(x + 15, y + 5))
+            painter.drawLine(QPointF(x + 13, y + 4), QPointF(x + 17, y + 8))
+            painter.drawLine(QPointF(x + 4, y + 16), QPointF(x + 3, y + 19))
+            painter.drawLine(QPointF(x + 3, y + 19), QPointF(x + 6, y + 18))
+            painter.drawLine(QPointF(x + 4, y + 19), QPointF(x + 17, y + 19))
+        else:
+            points = [
+                QPointF(x + 5, y + 5),
+                QPointF(x + 15, y + 10),
+                QPointF(x + 7, y + 17),
+            ]
+            painter.drawLine(points[0], points[1])
+            painter.drawLine(points[1], points[2])
+            painter.setBrush(painter.pen().color())
+            for point in points:
+                painter.drawEllipse(point, 3.2, 3.2)
+            painter.setBrush(Qt.NoBrush)
+
 
 class PlaylistButton(QPushButton):
     def __init__(self, playlist: Playlist, recent: bool = False) -> None:
@@ -780,10 +885,15 @@ class PlaylistPopup(QFrame):
     download_cover_requested = Signal()
     create_playlist_requested = Signal()
     theme_requested = Signal(str)
+    wallpaper_changed = Signal(str)
 
     restart_requested = Signal()
 
-    def __init__(self, theme_mode: str = "light") -> None:
+    def __init__(
+        self,
+        theme_mode: str = "light",
+        wallpaper_path: str = "",
+    ) -> None:
         super().__init__()
         self.theme_mode = _apply_theme(theme_mode)
         dark = self.theme_mode == "dark"
@@ -792,13 +902,14 @@ class PlaylistPopup(QFrame):
             | Qt.FramelessWindowHint
             | Qt.NoDropShadowWindowHint
         )
+        self._applied_window_flags = self.windowFlags()
         self.setAttribute(Qt.WA_TranslucentBackground, True)
         self.setObjectName("popupWindow")
-        self.setMinimumWidth(420)
-        self.setMaximumWidth(560)
+        self.setMinimumWidth(720)
+        self.setMaximumWidth(16777215)
         self.setMinimumHeight(500)
-        self.setMaximumHeight(780)
-        self.resize(500, 660)
+        self.setMaximumHeight(16777215)
+        self.resize(920, 620)
 
         self._playlists: list[Playlist] = []
         self._recent_ids: list[int] = []
@@ -808,6 +919,24 @@ class PlaylistPopup(QFrame):
         self._updating_player_controls = False
         self._last_nonzero_volume = 50
         self._active_playlist_button: PlaylistButton | None = None
+        self._music_popup_size: QSize | None = None
+        self._workspace_popup_size: QSize | None = None
+        self._current_tool_key = "music"
+        self._wallpaper_path = self._resolve_wallpaper_path(wallpaper_path)
+        self._background_pixmap = QPixmap(str(self._wallpaper_path))
+        self._background_cache = QPixmap()
+        self._background_cache_size = QSize()
+        self._background_cache_device_ratio = 0.0
+        self._wallpaper_scrim_alpha = self._calculate_wallpaper_scrim(self._background_pixmap)
+        self._pinned = False
+        self._drag_origin: QPoint | None = None
+        self._resize_origin: QPoint | None = None
+        self._resize_geometry = QRect()
+        self._resize_edges: set[str] = set()
+        self._resize_aspect_ratio = 1.0
+        self._resize_filter_widget_ids: set[int] = set()
+        self._edge_margin = 18
+        self.setMouseTracking(True)
 
         loading_background = (
             "#48201E" if dark else
@@ -828,66 +957,98 @@ class PlaylistPopup(QFrame):
 
         self.setStyleSheet(f"""
             QFrame#popup {{
-                background: {BACKGROUND};
-                border: 1px solid {BORDER};
+                background: rgba(8, 12, 18, 146);
+                border: 1px solid rgba(255, 255, 255, 72);
                 border-radius: 18px;
                 font-family: "Microsoft YaHei UI";
             }}
-            QFrame#playerSurface {{
+            QFrame#sidebar {{
+                background: rgba(6, 9, 15, 218);
+                border-right: 1px solid rgba(255, 255, 255, 78);
+                border-top-left-radius: 18px;
+                border-bottom-left-radius: 18px;
+            }}
+            QLabel#shellBrand {{
+                color: rgba(255, 255, 255, 226);
+                font-size: 14px;
+                font-weight: 700;
+            }}
+            QPushButton#navButton {{
                 background: transparent;
-                border: none;
+                color: rgba(246, 249, 255, 236);
+                border: 1px solid rgba(255, 255, 255, 0);
+                border-radius: 8px;
+                padding: 0;
+                font-family: "Microsoft YaHei UI";
+            }}
+            QPushButton#navButton:hover {{
+                background: rgba(255, 255, 255, 62);
+                color: white;
+            }}
+            QPushButton#navButton[active="true"] {{
+                background: rgba(42, 119, 255, 226);
+                border-color: rgba(132, 198, 255, 190);
+                color: white;
+            }}
+            QWidget#contentColumn {{
+                background: transparent;
+            }}
+            QFrame#playerSurface {{
+                background: rgba(8, 12, 18, 152);
+                border: 1px solid rgba(255, 255, 255, 62);
+                border-radius: 10px;
             }}
             QLabel#appTitle {{
-                color: {MUTED};
+                color: rgba(235, 241, 248, 214);
                 font-size: 11px;
                 font-weight: 600;
             }}
             QLabel#songTitle {{
-                color: {TEXT};
+                color: rgba(255, 255, 255, 235);
                 font-family: "Microsoft YaHei UI";
                 font-size: 19px;
                 font-weight: 700;
             }}
             QLabel#artist {{
-                color: {MUTED};
+                color: rgba(232, 238, 247, 210);
                 font-size: 12px;
             }}
             QLabel#section {{
-                color: {TEXT};
+                color: rgba(255, 255, 255, 232);
                 font-family: "Microsoft YaHei UI";
                 font-size: 17px;
                 font-weight: 700;
             }}
             QFrame#separator {{
-                background: {BORDER};
+                background: rgba(255, 255, 255, 42);
                 border: none;
                 min-height: 1px;
                 max-height: 1px;
             }}
             QLabel#status {{
-                color: {MUTED};
+                color: rgba(234, 240, 248, 210);
                 font-size: 11px;
             }}
             QLabel#status[tone="success"] {{ color: {SUCCESS}; }}
             QLabel#status[tone="error"] {{ color: {ERROR}; }}
             QLabel#status[tone="warning"] {{ color: {WARNING}; }}
             QLineEdit {{
-                background: {CONTROL};
-                border: 1px solid transparent;
+                background: rgba(4, 8, 13, 104);
+                border: 1px solid rgba(255, 255, 255, 86);
                 border-radius: 9px;
                 padding: 8px 11px;
-                color: {TEXT};
+                color: rgba(255, 255, 255, 234);
                 font-size: 12px;
             }}
             QLineEdit:focus {{
-                border-color: {MUTED};
-                background: {SURFACE};
+                border-color: rgba(94, 169, 255, 160);
+                background: rgba(7, 13, 21, 126);
             }}
             QPushButton#playlistRow {{
                 background: transparent;
-                color: {TEXT};
+                color: rgba(250, 252, 255, 236);
                 border: none;
-                border-bottom: 1px solid {BORDER};
+                border-bottom: 1px solid rgba(255, 255, 255, 56);
                 border-radius: 0;
                 min-height: 43px;
                 padding: 0 8px;
@@ -895,7 +1056,7 @@ class PlaylistPopup(QFrame):
                 font-size: 13px;
             }}
             QPushButton#playlistRow:hover {{
-                background: {SURFACE};
+                background: rgba(255, 255, 255, 44);
             }}
             QPushButton#playlistRow[rowState="loading"] {{
                 background: {loading_background};
@@ -920,13 +1081,18 @@ class PlaylistPopup(QFrame):
             }}
             QPushButton#primary:hover {{ background: {RED}; }}
             QPushButton#secondary {{
-                background: {CONTROL};
-                color: {TEXT};
-                border: none;
+                background: rgba(7, 12, 19, 116);
+                color: rgba(255, 255, 255, 238);
+                border: 1px solid rgba(255, 255, 255, 84);
                 border-radius: 8px;
                 padding: 7px 10px;
             }}
-            QPushButton#secondary:hover {{ background: {HOVER}; }}
+            QPushButton#secondary:hover {{ background: rgba(255, 255, 255, 70); }}
+            QPushButton#secondary:disabled {{
+                color: rgba(190, 198, 210, 125);
+                background: rgba(5, 9, 15, 70);
+                border-color: rgba(255, 255, 255, 34);
+            }}
             QPushButton#toolbarIcon,
             QPushButton#mediaControl,
             QPushButton#playControl,
@@ -935,7 +1101,11 @@ class PlaylistPopup(QFrame):
                 border: none;
             }}
             QPushButton#toolbarIcon {{ border-radius: 15px; }}
-            QPushButton#toolbarIcon:hover {{ background: {CONTROL}; }}
+            QPushButton#toolbarIcon:hover {{ background: rgba(255, 255, 255, 54); }}
+            QPushButton#toolbarIcon:checked {{
+                background: rgba(255, 255, 255, 66);
+                border: 1px solid rgba(255, 255, 255, 90);
+            }}
             QPushButton#mediaControl {{
                 min-width: 42px;
                 max-width: 42px;
@@ -952,36 +1122,43 @@ class PlaylistPopup(QFrame):
             }}
             QPushButton#mediaControl:hover,
             QPushButton#playControl:hover,
-            QPushButton#volumeButton:hover {{ background: {CONTROL}; }}
+            QPushButton#volumeButton:hover {{ background: rgba(255, 255, 255, 52); }}
             QPushButton#mediaControl:pressed,
-            QPushButton#playControl:pressed {{ background: {HOVER}; }}
+            QPushButton#playControl:pressed {{ background: rgba(255, 255, 255, 74); }}
             QPushButton#mediaControl:disabled,
-            QPushButton#playControl:disabled {{ color: {disabled}; }}
+            QPushButton#playControl:disabled {{ background: rgba(255, 255, 255, 14); }}
             QPushButton#volumeButton {{ border-radius: 15px; }}
             QLabel#controlTime, QLabel#controlLabel {{
-                color: {MUTED};
+                color: rgba(236, 242, 250, 210);
                 font-size: 10px;
             }}
             QSlider::groove:horizontal {{
-                height: 3px;
-                background: {CONTROL};
-                border-radius: 1px;
+                height: 4px;
+                background: rgba(255, 255, 255, 74);
+                border-radius: 2px;
             }}
             QSlider::sub-page:horizontal {{
-                background: {MUTED};
-                border-radius: 1px;
+                background: rgba(142, 197, 255, 212);
+                border-radius: 2px;
             }}
             QSlider::handle:horizontal {{
-                width: 9px;
-                height: 9px;
-                margin: -3px 0;
-                background: {TEXT};
-                border: none;
-                border-radius: 4px;
+                width: 12px;
+                height: 12px;
+                margin: -4px 0;
+                background: #F8FBFF;
+                border: 1px solid rgba(7, 12, 19, 160);
+                border-radius: 6px;
             }}
-            QSlider::groove:horizontal:disabled,
-            QSlider::sub-page:horizontal:disabled,
-            QSlider::handle:horizontal:disabled {{ background: {BORDER}; }}
+            QSlider::groove:horizontal:disabled {{
+                background: rgba(255, 255, 255, 42);
+            }}
+            QSlider::sub-page:horizontal:disabled {{
+                background: rgba(210, 224, 244, 96);
+            }}
+            QSlider::handle:horizontal:disabled {{
+                background: rgba(235, 241, 250, 150);
+                border: 1px solid rgba(7, 12, 19, 120);
+            }}
             QScrollArea, QScrollArea > QWidget > QWidget {{
                 background: transparent;
                 border: none;
@@ -1000,31 +1177,51 @@ class PlaylistPopup(QFrame):
             QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}
         """)
 
-        # The native popup window is transparent. An opaque child frame owns
-        # the rounded background so Qt can antialias the curve instead of
-        # relying on a 1-bit QRegion window mask.
         window_layout = QVBoxLayout(self)
         window_layout.setContentsMargins(0, 0, 0, 0)
         window_layout.setSpacing(0)
         self.surface = QFrame(self)
         self.surface.setObjectName("popup")
+        self.surface.setAttribute(Qt.WA_TranslucentBackground, True)
         window_layout.addWidget(self.surface)
 
-        outer = QVBoxLayout(self.surface)
-        outer.setContentsMargins(18, 14, 18, 12)
-        outer.setSpacing(10)
+        shell = QVBoxLayout(self.surface)
+        shell.setContentsMargins(0, 0, 0, 0)
+        shell.setSpacing(0)
+        self.nav_buttons: dict[str, SidebarNavButton] = {}
+
+        self.content_column = QWidget()
+        self.content_column.setObjectName("contentColumn")
+        outer = QVBoxLayout(self.content_column)
+        outer.setContentsMargins(14, 12, 14, 10)
+        outer.setSpacing(8)
+        shell.addWidget(self.content_column, 1)
 
         top = QHBoxLayout()
-        title = QLabel("网易云音乐")
+        title = QLabel("网易云收藏")
         title.setObjectName("appTitle")
+        title.setToolTip("按住顶部空白区域可拖动窗口")
+        self.page_title = title
         top.addWidget(title)
         top.addStretch(1)
+        self.background_button = QPushButton("背景")
+        self.background_button.setObjectName("secondary")
+        self.background_button.setToolTip("切换背景图")
+        self.background_button.clicked.connect(self._show_wallpaper_menu)
+        top.addWidget(self.background_button)
+        self.pin_button = ToolbarIconButton("pin", "固定在最前")
+        self.pin_button.setCheckable(True)
+        self.pin_button.clicked.connect(self._toggle_pinned)
+        top.addWidget(self.pin_button)
         self.theme_button = ToolbarIconButton("theme", "切换主题")
         self.theme_button.clicked.connect(self._show_theme_menu)
         top.addWidget(self.theme_button)
         self.more_button = ToolbarIconButton("more", "更多")
         self.more_button.clicked.connect(self._show_more_menu)
         top.addWidget(self.more_button)
+        self.hide_button = ToolbarIconButton("close", "隐藏悬浮界面")
+        self.hide_button.clicked.connect(self.hide)
+        top.addWidget(self.hide_button)
 
         self.download_cover_action = QAction("下载原始封面", self)
         self.download_cover_action.triggered.connect(self._begin_cover_download)
@@ -1033,10 +1230,16 @@ class PlaylistPopup(QFrame):
 
         outer.addLayout(top)
 
+        self.music_page = QWidget()
+        self.music_page.setObjectName("musicPage")
+        main_layout = QVBoxLayout(self.music_page)
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setSpacing(10)
+
         player_surface = QFrame()
         player_surface.setObjectName("playerSurface")
         song_layout = QVBoxLayout(player_surface)
-        song_layout.setContentsMargins(0, 0, 0, 2)
+        song_layout.setContentsMargins(14, 12, 14, 12)
         song_layout.setSpacing(8)
 
         summary_layout = QHBoxLayout()
@@ -1089,7 +1292,11 @@ class PlaylistPopup(QFrame):
         transport_row = QHBoxLayout()
         transport_row.setSpacing(2)
 
-        volume_group = QHBoxLayout()
+        volume_width = 150
+        volume_container = QWidget()
+        volume_container.setFixedWidth(volume_width)
+        volume_group = QHBoxLayout(volume_container)
+        volume_group.setContentsMargins(0, 0, 0, 0)
         volume_group.setSpacing(3)
         self.volume_button = VolumeButton()
         self.volume_button.clicked.connect(self._toggle_mute)
@@ -1103,7 +1310,13 @@ class PlaylistPopup(QFrame):
         self.volume_slider.setToolTip("网易云音量")
         self.volume_slider.valueChanged.connect(self._request_volume)
         volume_group.addWidget(self.volume_slider)
-        transport_row.addLayout(volume_group)
+        self.volume_percent = QLabel("--%")
+        self.volume_percent.setObjectName("controlTime")
+        self.volume_percent.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.volume_percent.setFixedWidth(38)
+        self.volume_percent.setToolTip("当前网易云音量")
+        volume_group.addWidget(self.volume_percent)
+        transport_row.addWidget(volume_container)
         transport_row.addStretch(1)
 
         controls = QHBoxLayout()
@@ -1128,22 +1341,19 @@ class PlaylistPopup(QFrame):
         controls.addWidget(self.next_button)
         transport_row.addLayout(controls)
         transport_row.addStretch(1)
-
-        self.volume_percent = QLabel("--%")
-        self.volume_percent.setObjectName("controlTime")
-        self.volume_percent.setFixedWidth(98)
-        self.volume_percent.hide()
-        transport_row.addWidget(self.volume_percent)
-        transport_row.addSpacing(98)
+        balance_spacer = QWidget()
+        balance_spacer.setFixedWidth(volume_width)
+        balance_spacer.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        transport_row.addWidget(balance_spacer)
 
         song_layout.addLayout(transport_row)
         self.set_player_controls_available(False)
 
-        outer.addWidget(player_surface)
+        main_layout.addWidget(player_surface)
 
         separator = QFrame()
         separator.setObjectName("separator")
-        outer.addWidget(separator)
+        main_layout.addWidget(separator)
 
         self.repair_frame = QFrame()
         repair_layout = QHBoxLayout(self.repair_frame)
@@ -1157,7 +1367,7 @@ class PlaylistPopup(QFrame):
         self.repair_button.clicked.connect(self.restart_requested.emit)
         repair_layout.addWidget(self.repair_button)
         self.repair_frame.hide()
-        outer.addWidget(self.repair_frame)
+        main_layout.addWidget(self.repair_frame)
 
         section_row = QHBoxLayout()
         section = QLabel("收藏到歌单")
@@ -1175,13 +1385,13 @@ class PlaylistPopup(QFrame):
         )
         self.create_playlist_button.hide()
         section_row.addWidget(self.create_playlist_button)
-        outer.addLayout(section_row)
+        main_layout.addLayout(section_row)
 
         self.search = QLineEdit()
         self.search.setPlaceholderText("搜索歌单")
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self._rebuild_rows)
-        outer.addWidget(self.search)
+        main_layout.addWidget(self.search)
 
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
@@ -1198,23 +1408,27 @@ class PlaylistPopup(QFrame):
         self.rows_layout.setSpacing(0)
         self.rows_layout.addStretch(1)
         self.scroll.setWidget(self.rows_host)
-        outer.addWidget(self.scroll, 1)
+        main_layout.addWidget(self.scroll, 1)
 
         self.status = QLabel("")
         self.status.setObjectName("status")
         self.status.setProperty("tone", "neutral")
         self.status.setWordWrap(True)
         self.status.setMinimumHeight(15)
-        outer.addWidget(self.status)
+        main_layout.addWidget(self.status)
+
+        outer.addWidget(self.music_page, 1)
+        self._install_edge_resize_filters()
+        self._update_nav_state()
 
         self._row_buttons: list[PlaylistButton] = []
 
     def _menu_style(self) -> str:
         return f"""
             QMenu {{
-                background: {BACKGROUND};
-                color: {TEXT};
-                border: 1px solid {BORDER};
+                background: rgba(12, 16, 24, 232);
+                color: rgba(250, 252, 255, 238);
+                border: 1px solid rgba(255, 255, 255, 86);
                 border-radius: 9px;
                 padding: 5px;
                 font-family: "Microsoft YaHei UI";
@@ -1224,9 +1438,76 @@ class PlaylistPopup(QFrame):
                 border-radius: 6px;
                 padding: 7px 28px 7px 8px;
             }}
-            QMenu::item:selected {{ background: {CONTROL}; }}
-            QMenu::item:disabled {{ color: {MUTED}; }}
+            QMenu::item:selected {{ background: rgba(48, 124, 246, 156); }}
+            QMenu::item:disabled {{ color: rgba(180, 188, 200, 150); }}
         """
+
+    def _invalidate_background_cache(self) -> None:
+        self._background_cache = QPixmap()
+        self._background_cache_size = QSize()
+        self._background_cache_device_ratio = 0.0
+
+    def _background_for_current_size(self) -> QPixmap:
+        if self._background_pixmap.isNull():
+            return QPixmap()
+        dpr = max(1.0, self.devicePixelRatioF())
+        cache_size = QSize(
+            max(1, round(self.width() * dpr)),
+            max(1, round(self.height() * dpr)),
+        )
+        if (
+            not self._background_cache.isNull()
+            and self._background_cache_size == cache_size
+            and abs(self._background_cache_device_ratio - dpr) < 0.01
+        ):
+            return self._background_cache
+
+        pixmap = self._background_pixmap
+        image_width = pixmap.width()
+        image_height = pixmap.height()
+        target_ratio = max(1, self.width()) / max(1, self.height())
+        image_ratio = image_width / max(1, image_height)
+        if target_ratio > image_ratio:
+            source_width = image_width
+            source_height = max(1, round(image_width / target_ratio))
+            source_x = 0
+            source_y = max(0, round((image_height - source_height) / 2))
+        else:
+            source_height = image_height
+            source_width = max(1, round(image_height * target_ratio))
+            source_x = max(0, round((image_width - source_width) / 2))
+            source_y = 0
+
+        cached = pixmap.copy(QRect(source_x, source_y, source_width, source_height)).scaled(
+            cache_size,
+            Qt.IgnoreAspectRatio,
+            Qt.SmoothTransformation,
+        )
+        cached.setDevicePixelRatio(dpr)
+        self._background_cache = cached
+        self._background_cache_size = cache_size
+        self._background_cache_device_ratio = dpr
+        return self._background_cache
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        rect = QRectF(self.rect())
+        path = QPainterPath()
+        path.addRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), 18, 18)
+        painter.setClipPath(path)
+
+        if not self._background_pixmap.isNull():
+            painter.drawPixmap(self.rect(), self._background_for_current_size())
+        else:
+            painter.fillRect(self.rect(), QColor(18, 22, 30))
+
+        painter.fillRect(self.rect(), QColor(3, 6, 11, self._wallpaper_scrim_alpha))
+        painter.setClipping(False)
+        painter.setPen(QPen(QColor(255, 255, 255, 78), 1.0))
+        painter.setBrush(Qt.NoBrush)
+        painter.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), 18, 18)
+        super().paintEvent(event)
 
     def _show_theme_menu(self) -> None:
         menu = QMenu(self)
@@ -1250,6 +1531,482 @@ class PlaylistPopup(QFrame):
             QPoint(self.theme_button.width(), self.theme_button.height())
         )
         menu.exec(QPoint(anchor.x() - menu.sizeHint().width(), anchor.y()))
+
+    def _show_wallpaper_menu(self) -> None:
+        menu = QMenu(self)
+        menu.setStyleSheet(self._menu_style())
+        for path in self._wallpaper_candidates():
+            action = QAction(path.stem, menu)
+            action.setCheckable(True)
+            action.setChecked(path == self._wallpaper_path)
+            action.triggered.connect(
+                lambda checked=False, selected=path:
+                self.set_wallpaper_path(str(selected))
+            )
+            menu.addAction(action)
+        if menu.actions():
+            menu.addSeparator()
+        choose_action = QAction("选择其他图片…", menu)
+        choose_action.triggered.connect(self._choose_wallpaper_file)
+        menu.addAction(choose_action)
+        anchor = self.background_button.mapToGlobal(
+            QPoint(self.background_button.width(), self.background_button.height())
+        )
+        menu.exec(QPoint(anchor.x() - menu.sizeHint().width(), anchor.y()))
+
+    def _choose_wallpaper_file(self) -> None:
+        path_text, _ = QFileDialog.getOpenFileName(
+            self,
+            "选择背景图",
+            str(WALLPAPER_DIR if WALLPAPER_DIR.exists() else Path.home()),
+            "Images (*.png *.jpg *.jpeg *.webp *.bmp)",
+        )
+        if path_text:
+            self.set_wallpaper_path(path_text)
+
+    def _wallpaper_candidates(self) -> list[Path]:
+        if not WALLPAPER_DIR.exists():
+            return []
+        return sorted(
+            (
+                path.resolve()
+                for path in WALLPAPER_DIR.iterdir()
+                if path.is_file() and path.suffix.lower() in WALLPAPER_EXTENSIONS
+            ),
+            key=lambda path: path.name.casefold(),
+        )
+
+    def _resolve_wallpaper_path(self, path: str) -> Path:
+        candidate = Path(path) if path else DEFAULT_WALLPAPER
+        if candidate.exists() and candidate.suffix.lower() in WALLPAPER_EXTENSIONS:
+            return candidate.resolve()
+        if DEFAULT_WALLPAPER.exists():
+            return DEFAULT_WALLPAPER.resolve()
+        candidates = self._wallpaper_candidates()
+        return candidates[0] if candidates else candidate
+
+    def set_wallpaper_path(self, path: str) -> None:
+        selected = self._resolve_wallpaper_path(path)
+        self._wallpaper_path = selected
+        self._background_pixmap = QPixmap(str(selected))
+        self._invalidate_background_cache()
+        self._wallpaper_scrim_alpha = self._calculate_wallpaper_scrim(self._background_pixmap)
+        self.wallpaper_changed.emit(str(selected))
+        self.update()
+
+    def _calculate_wallpaper_scrim(self, pixmap: QPixmap) -> int:
+        if pixmap.isNull():
+            return 142
+        sample = pixmap.scaled(72, 40, Qt.KeepAspectRatio, Qt.FastTransformation).toImage()
+        if sample.isNull():
+            return 142
+        count = 0
+        brightness_total = 0.0
+        edge_total = 0.0
+        last = None
+        step_x = max(1, sample.width() // 36)
+        step_y = max(1, sample.height() // 20)
+        for y in range(0, sample.height(), step_y):
+            for x in range(0, sample.width(), step_x):
+                color = sample.pixelColor(x, y)
+                brightness = (
+                    color.red() * 0.299
+                    + color.green() * 0.587
+                    + color.blue() * 0.114
+                )
+                brightness_total += brightness
+                if last is not None:
+                    edge_total += abs(brightness - last)
+                last = brightness
+                count += 1
+        if count <= 0:
+            return 142
+        brightness = brightness_total / count
+        edge = edge_total / max(1, count - 1)
+        alpha = 118 + int(max(0, brightness - 70) * 0.18) + int(edge * 0.45)
+        return max(118, min(176, alpha))
+
+    def _show_tool_page(self, key: str) -> None:
+        key = "music"
+        if key == self._current_tool_key:
+            return
+        self._current_tool_key = key
+        self.page_title.setText("网易云收藏")
+        self._update_nav_state()
+        self._apply_window_mode(editor_mode=True)
+        self._resize_for_workspace()
+
+    def _update_nav_state(self) -> None:
+        for key, button in self.nav_buttons.items():
+            button.setProperty("active", "true" if key == self._current_tool_key else "false")
+            button.style().unpolish(button)
+            button.style().polish(button)
+
+    def _toggle_pinned(self) -> None:
+        self._pinned = self.pin_button.isChecked()
+        self.pin_button.setToolTip("取消固定在最前" if self._pinned else "固定在最前")
+        self._apply_window_mode(editor_mode=True)
+
+    def _apply_window_mode(self, editor_mode: bool) -> None:
+        visible = self.isVisible()
+        flags = Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint
+        if editor_mode or self._pinned:
+            flags |= Qt.Tool
+        else:
+            flags |= Qt.Popup
+        if self._pinned:
+            flags |= Qt.WindowStaysOnTopHint
+        if self._applied_window_flags == flags:
+            if visible and self._pinned:
+                self.raise_()
+                self.activateWindow()
+            return
+        if visible:
+            self.hide()
+        self.setWindowFlags(flags)
+        self._applied_window_flags = flags
+        if visible:
+            self.show()
+            self.raise_()
+            if self._pinned:
+                self.activateWindow()
+
+    def _resize_for_workspace(self) -> None:
+        self.setMinimumWidth(720)
+        self.setMaximumWidth(16777215)
+        self.setMinimumHeight(500)
+        self.setMaximumHeight(16777215)
+
+        screen = self.screen() or QApplication.primaryScreen()
+        available = screen.availableGeometry() if screen else None
+        if self._workspace_popup_size is not None:
+            target_width = max(720, self._workspace_popup_size.width())
+            target_height = max(500, self._workspace_popup_size.height())
+            if available is not None:
+                target_width = min(target_width, max(720, available.width() - 24))
+                target_height = min(target_height, max(500, available.height() - 24))
+        else:
+            target_width = 920
+            target_height = 620
+            if available is not None:
+                max_width = max(720, available.width() - 24)
+                max_height = max(500, available.height() - 24)
+                scale = min(1.0, max_width / target_width, max_height / target_height)
+                target_width = max(720, round(target_width * scale))
+                target_height = max(500, round(target_height * scale))
+
+        target_size = QSize(target_width, target_height)
+        if self.size() != target_size:
+            self.resize(target_size)
+        self._workspace_popup_size = self.size()
+        if available is not None:
+            x = min(max(self.x(), available.left() + 12), available.right() - self.width() + 1)
+            y = min(max(self.y(), available.top() + 12), available.bottom() - self.height() + 1)
+            self.move(x, y)
+
+    def is_editor_page_active(self) -> bool:
+        return True
+
+    def prepare_for_open(self) -> None:
+        self._apply_window_mode(editor_mode=True)
+        self._resize_for_workspace()
+
+    def _restore_music_page_size(self) -> None:
+        self._resize_for_workspace()
+
+    def _install_edge_resize_filters(self) -> None:
+        def add_viewport(widget: QWidget) -> list[QWidget]:
+            viewport = widget.viewport() if hasattr(widget, "viewport") else None
+            return [viewport] if isinstance(viewport, QWidget) else []
+
+        widgets = [
+            self,
+            self.surface,
+            self.content_column,
+            self.music_page,
+            self.search,
+            self.scroll,
+            self.scroll.viewport(),
+            self.rows_host,
+        ]
+        widgets.extend(add_viewport(self.scroll))
+        widgets.extend(self.findChildren(QWidget))
+        for widget in widgets:
+            self._watch_resize_widget(widget)
+
+    def _watch_resize_widget(self, widget: QWidget) -> None:
+        widget_id = id(widget)
+        if widget_id in self._resize_filter_widget_ids:
+            return
+        self._resize_filter_widget_ids.add(widget_id)
+        try:
+            widget.setMouseTracking(True)
+            widget.installEventFilter(self)
+        except RuntimeError:
+            pass
+
+    def _resize_edges_at(self, pos: QPoint) -> set[str]:
+        edges: set[str] = set()
+        margin = self._edge_margin
+        if pos.x() <= margin:
+            edges.add("left")
+        elif pos.x() >= self.width() - margin:
+            edges.add("right")
+        if pos.y() <= margin:
+            edges.add("top")
+        elif pos.y() >= self.height() - margin:
+            edges.add("bottom")
+        return edges
+
+    def _cursor_for_edges(self, edges: set[str]) -> Qt.CursorShape:
+        if {"left", "top"} <= edges or {"right", "bottom"} <= edges:
+            return Qt.SizeFDiagCursor
+        if {"right", "top"} <= edges or {"left", "bottom"} <= edges:
+            return Qt.SizeBDiagCursor
+        if "left" in edges or "right" in edges:
+            return Qt.SizeHorCursor
+        if "top" in edges or "bottom" in edges:
+            return Qt.SizeVerCursor
+        return Qt.ArrowCursor
+
+    def _hit_test_code_for_edges(self, edges: set[str]) -> int:
+        if {"left", "top"} <= edges:
+            return HTTOPLEFT
+        if {"right", "top"} <= edges:
+            return HTTOPRIGHT
+        if {"left", "bottom"} <= edges:
+            return HTBOTTOMLEFT
+        if {"right", "bottom"} <= edges:
+            return HTBOTTOMRIGHT
+        if "left" in edges:
+            return HTLEFT
+        if "right" in edges:
+            return HTRIGHT
+        if "top" in edges:
+            return HTTOP
+        if "bottom" in edges:
+            return HTBOTTOM
+        return HTCLIENT
+
+    def _qt_edges_for_resize(self, edges: set[str]) -> Qt.Edges:
+        qt_edges = Qt.Edges()
+        if "left" in edges:
+            qt_edges |= Qt.LeftEdge
+        if "right" in edges:
+            qt_edges |= Qt.RightEdge
+        if "top" in edges:
+            qt_edges |= Qt.TopEdge
+        if "bottom" in edges:
+            qt_edges |= Qt.BottomEdge
+        return qt_edges
+
+    def _start_system_resize(self, edges: set[str]) -> bool:
+        handle = self.windowHandle()
+        if handle is None:
+            return False
+        qt_edges = self._qt_edges_for_resize(edges)
+        if not qt_edges:
+            return False
+        try:
+            return bool(handle.startSystemResize(qt_edges))
+        except Exception:
+            return False
+
+    def _can_drag_from(self, pos: QPoint) -> bool:
+        if pos.y() > 46:
+            return False
+        child = self.childAt(pos)
+        blocked = (QPushButton, QComboBox, QLineEdit, QSlider, QTextEdit, QScrollArea)
+        return child is None or not isinstance(child, blocked)
+
+    def _edge_pos_from_event(self, watched: object, event) -> QPoint | None:
+        if not isinstance(watched, QWidget):
+            return None
+        if hasattr(event, "globalPosition"):
+            return self.mapFromGlobal(event.globalPosition().toPoint())
+        if hasattr(event, "position"):
+            return self.mapFromGlobal(watched.mapToGlobal(event.position().toPoint()))
+        return None
+
+    def _begin_edge_resize(self, global_pos: QPoint, edges: set[str]) -> None:
+        self._resize_edges = set(edges)
+        self._resize_origin = QPoint(global_pos)
+        self._resize_geometry = self.geometry()
+        self._resize_aspect_ratio = max(
+            0.1,
+            self._resize_geometry.width() / max(1, self._resize_geometry.height()),
+        )
+        self.grabMouse(self._cursor_for_edges(edges))
+
+    def _resize_from_global_pos(self, global_pos: QPoint) -> None:
+        if self._resize_origin is None or not self._resize_edges:
+            return
+        delta = global_pos - self._resize_origin
+        rect = QRect(self._resize_geometry)
+        min_width = self.minimumWidth()
+        min_height = self.minimumHeight()
+
+        corner_resize = (
+            ("left" in self._resize_edges or "right" in self._resize_edges)
+            and ("top" in self._resize_edges or "bottom" in self._resize_edges)
+        )
+        if corner_resize:
+            if "left" in self._resize_edges:
+                candidate_width = max(min_width, self._resize_geometry.width() - delta.x())
+            else:
+                candidate_width = max(min_width, self._resize_geometry.width() + delta.x())
+            if "top" in self._resize_edges:
+                candidate_height = max(min_height, self._resize_geometry.height() - delta.y())
+            else:
+                candidate_height = max(min_height, self._resize_geometry.height() + delta.y())
+
+            width_from_height = round(candidate_height * self._resize_aspect_ratio)
+            height_from_width = round(candidate_width / self._resize_aspect_ratio)
+            if abs(candidate_width - self._resize_geometry.width()) >= abs(candidate_height - self._resize_geometry.height()):
+                new_width = candidate_width
+                new_height = max(min_height, height_from_width)
+            else:
+                new_width = max(min_width, width_from_height)
+                new_height = candidate_height
+
+            if "left" in self._resize_edges:
+                rect.setLeft(rect.right() - new_width + 1)
+            else:
+                rect.setRight(rect.left() + new_width - 1)
+            if "top" in self._resize_edges:
+                rect.setTop(rect.bottom() - new_height + 1)
+            else:
+                rect.setBottom(rect.top() + new_height - 1)
+        else:
+            if "left" in self._resize_edges:
+                rect.setLeft(min(rect.left() + delta.x(), rect.right() - min_width))
+            if "right" in self._resize_edges:
+                rect.setRight(max(rect.right() + delta.x(), rect.left() + min_width))
+            if "top" in self._resize_edges:
+                rect.setTop(min(rect.top() + delta.y(), rect.bottom() - min_height))
+            if "bottom" in self._resize_edges:
+                rect.setBottom(max(rect.bottom() + delta.y(), rect.top() + min_height))
+
+        self.setGeometry(rect)
+
+    def _finish_edge_resize(self) -> None:
+        if self.is_editor_page_active():
+            self._workspace_popup_size = self.size()
+        self._resize_origin = None
+        self._resize_edges.clear()
+        self.releaseMouse()
+        self.setCursor(Qt.ArrowCursor)
+
+    def eventFilter(self, watched: object, event) -> bool:
+        if not self.is_editor_page_active():
+            return super().eventFilter(watched, event)
+
+        event_type = event.type()
+        if event_type in (QEvent.MouseMove, QEvent.MouseButtonPress):
+            pos = self._edge_pos_from_event(watched, event)
+            if pos is None:
+                return super().eventFilter(watched, event)
+            edges = self._resize_edges_at(pos)
+            if event_type == QEvent.MouseMove:
+                if self._resize_origin is not None and self._resize_edges:
+                    global_pos = event.globalPosition().toPoint()
+                    self._resize_from_global_pos(global_pos)
+                    return True
+                if edges:
+                    self.setCursor(self._cursor_for_edges(edges))
+                    return False
+            elif (
+                event_type == QEvent.MouseButtonPress
+                and event.button() == Qt.LeftButton
+                and edges
+            ):
+                if len(edges) < 2 and self._start_system_resize(edges):
+                    return True
+                self._begin_edge_resize(event.globalPosition().toPoint(), edges)
+                return True
+        elif event_type == QEvent.MouseButtonRelease:
+            if self._resize_origin is not None:
+                self._finish_edge_resize()
+                return True
+        elif event_type == QEvent.Leave:
+            if self._resize_origin is None:
+                self.setCursor(Qt.ArrowCursor)
+
+        return super().eventFilter(watched, event)
+
+    def nativeEvent(self, event_type, message):
+        if event_type not in ("windows_generic_MSG", "windows_dispatcher_MSG"):
+            return False, 0
+        try:
+            msg = ctypes.wintypes.MSG.from_address(int(message))
+        except Exception:
+            return False, 0
+        if msg.message != WM_NCHITTEST:
+            return False, 0
+
+        x = ctypes.c_short(msg.lParam & 0xFFFF).value
+        y = ctypes.c_short((msg.lParam >> 16) & 0xFFFF).value
+        pos = self.mapFromGlobal(QPoint(x, y))
+        if not self.rect().contains(pos):
+            return False, 0
+
+        edges = self._resize_edges_at(pos)
+        if edges:
+            return True, self._hit_test_code_for_edges(edges)
+        if self._can_drag_from(pos):
+            return True, HTCAPTION
+        return False, 0
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.LeftButton:
+            pos = event.position().toPoint()
+            edges = self._resize_edges_at(pos)
+            if edges:
+                if len(edges) < 2 and self._start_system_resize(edges):
+                    event.accept()
+                    return
+                self._begin_edge_resize(event.globalPosition().toPoint(), edges)
+                event.accept()
+                return
+            if self._can_drag_from(pos):
+                self._drag_origin = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
+                event.accept()
+                return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:
+        global_pos = event.globalPosition().toPoint()
+        if self._resize_origin is not None and self._resize_edges:
+            self._resize_from_global_pos(global_pos)
+            event.accept()
+            return
+
+        if self._drag_origin is not None:
+            self.move(global_pos - self._drag_origin)
+            event.accept()
+            return
+
+        edges = self._resize_edges_at(event.position().toPoint())
+        self.setCursor(self._cursor_for_edges(edges))
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        if self._resize_origin is not None:
+            self._finish_edge_resize()
+            event.accept()
+            return
+        if self.is_editor_page_active():
+            self._workspace_popup_size = self.size()
+        self._drag_origin = None
+        self._resize_origin = None
+        self._resize_edges.clear()
+        self.setCursor(Qt.ArrowCursor)
+        super().mouseReleaseEvent(event)
+
+    def leaveEvent(self, event) -> None:
+        if self._drag_origin is None and self._resize_origin is None:
+            self.setCursor(Qt.ArrowCursor)
+        super().leaveEvent(event)
 
     def _show_more_menu(self) -> None:
         menu = QMenu(self)
@@ -1284,6 +2041,9 @@ class PlaylistPopup(QFrame):
         self.more_button.setEnabled(True)
 
     def reset_for_open(self) -> None:
+        self.prepare_for_open()
+        if self._current_tool_key != "music":
+            return
         self.cover.set_loading()
         self.song_title.setText("正在读取当前歌曲…")
         self.artist.setText("")
@@ -1473,6 +2233,7 @@ class PlaylistPopup(QFrame):
                 lambda checked=False, p=playlist:
                 self._select_playlist(p)
             )
+            self._watch_resize_widget(button)
             self.rows_layout.insertWidget(self.rows_layout.count() - 1, button)
             self._row_buttons.append(button)
 
@@ -1507,8 +2268,11 @@ class PlaylistPopup(QFrame):
         self.login_button.setDisabled(busy)
         self.create_playlist_button.setDisabled(busy)
         self.repair_button.setDisabled(busy)
+        self.background_button.setDisabled(busy)
         self.theme_button.setDisabled(busy)
         self.more_button.setDisabled(busy)
+        for button in self.nav_buttons.values():
+            button.setDisabled(busy)
         for button in self._row_buttons:
             button.setDisabled(busy)
 
@@ -1872,7 +2636,10 @@ class AppController:
         self.pool = QThreadPool.globalInstance()
 
         self.ball = FloatingBall()
-        self.popup = PlaylistPopup(self.config.theme_mode)
+        self.popup = PlaylistPopup(
+            self.config.theme_mode,
+            self.config.wallpaper_path,
+        )
 
         self.track: Track | None = None
         self._track_request_serial = 0
@@ -1954,6 +2721,7 @@ class AppController:
         popup.create_playlist_requested.connect(self.open_create_playlist)
         popup.restart_requested.connect(self.restart_netease)
         popup.theme_requested.connect(self.set_theme)
+        popup.wallpaper_changed.connect(self.config.set_wallpaper_path)
 
     def set_theme(self, mode: str) -> None:
         mode = str(mode or "light").lower()
@@ -1968,7 +2736,10 @@ class AppController:
         old_popup.hide()
         self.config.set_theme_mode(mode)
 
-        self.popup = PlaylistPopup(mode)
+        self.popup = PlaylistPopup(
+            mode,
+            self.config.wallpaper_path,
+        )
         self._connect_popup(self.popup)
         old_popup.deleteLater()
 
@@ -2197,25 +2968,14 @@ class AppController:
             self._prefetch_cover_data = b""
 
     def _position_popup(self) -> None:
-        # Center on the monitor where the floating ball lives.
-        # availableGeometry excludes the Windows taskbar and reserved areas.
+        self.popup.prepare_for_open()
         screen = (
             QApplication.screenAt(self.ball.geometry().center())
             or QApplication.primaryScreen()
         )
         area = screen.availableGeometry()
-
-        max_width = max(320, area.width() - 24)
-        max_height = max(400, area.height() - 24)
-        self.popup.setMinimumWidth(min(420, max_width))
-        self.popup.setMinimumHeight(min(500, max_height))
-        target_width = min(max_width, min(540, max(460, int(area.width() * 0.34))))
-        target_height = min(max_height, min(740, max(560, int(area.height() * 0.72))))
-
-        self.popup.resize(target_width, target_height)
         target_width = self.popup.width()
         target_height = self.popup.height()
-
         x = area.left() + (area.width() - target_width) // 2
         y = area.top() + (area.height() - target_height) // 2
         self.popup.move(x, y)

@@ -36,6 +36,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "auto_launch_netease": True,
     "auto_precise_recognition": True,
     "theme_mode": "light",
+    "wallpaper_path": r"C:\Users\HIDE\Pictures\Cat Wallpaper\【哲风壁纸】交通锥-城市街道.png",
     "recent_playlist_ids": [],
 }
 
@@ -219,6 +220,16 @@ class Config:
             value = "light"
         if value != self.theme_mode:
             self.data["theme_mode"] = value
+            self.save()
+
+    @property
+    def wallpaper_path(self) -> str:
+        return str(self.data.get("wallpaper_path") or "")
+
+    def set_wallpaper_path(self, path: str) -> None:
+        value = str(Path(path).resolve()) if path else ""
+        if value != self.wallpaper_path:
+            self.data["wallpaper_path"] = value
             self.save()
 
     def set_cloudmusic_exe(self, path: str) -> None:

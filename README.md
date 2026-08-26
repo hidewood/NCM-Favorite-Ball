@@ -24,7 +24,7 @@
   <a href="https://github.com/hidewood/NCM-Favorite-Ball/issues">反馈问题</a>
 </p>
 
-> 当前版本：**v1.2.22**<br>
+> 当前版本：**v1.2.23**<br>
 > 平台：**Windows 10 / 11**<br>
 > 状态：个人项目，非网易云音乐官方应用
 
@@ -63,7 +63,7 @@
 
 主面板采用 Apple Music MiniPlayer 风格的信息层级：封面和歌曲信息优先，播放控制居中，低频封面操作收纳在 `···` 菜单中，歌单使用紧凑连续列表。
 
-v1.2.22 将弹窗改为透明顶层画布与实体圆角内层的双层结构，并关闭 Windows 为 `Qt.Popup` 添加的矩形系统投影。圆角外侧透明，边缘保留半透明抗锯齿，不会在网页或浅色窗口上露出直角区域。
+v1.2.23 移除了此前实验性的 Cat Toolbox 扩展，恢复为单一网易云收藏面板；同时调整默认窗口大小，并修正上一首 / 播放暂停 / 下一首按钮在播放器区域中的居中位置。
 
 | 主题 | 视觉方向 | 适用场景 |
 | --- | --- | --- |
@@ -78,7 +78,7 @@ v1.2.22 将弹窗改为透明顶层画布与实体圆角内层的双层结构，
 ### 方式一：Windows 便携版（推荐）
 
 1. 打开 [Releases](https://github.com/hidewood/NCM-Favorite-Ball/releases/latest)。
-2. 下载当前版本的 `NCMFavoriteBall-v1.2.22-windows-portable.zip`。
+2. 下载当前版本的 `NCMFavoriteBall-1.2.23-win-x64.zip`。
 3. 解压到一个固定目录。
 4. 运行 `NCMFavoriteBall.exe`。
 
@@ -242,7 +242,7 @@ python -m pip install pytest
 python -m pytest -q
 ```
 
-当前 v1.2.22 测试套件包含 57 项测试，覆盖封面解析、歌曲匹配、圆角弹窗结构、歌单创建、播放器控制、媒体会话和运行时维护。
+当前 v1.2.23 测试套件包含 57 项测试，覆盖封面解析、歌曲匹配、圆角弹窗结构、歌单创建、播放器控制、媒体会话和运行时维护。
 
 本地构建：
 

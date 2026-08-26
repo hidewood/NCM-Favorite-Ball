@@ -1,12 +1,14 @@
 # Changelog
 
-## 1.2.22
+## 1.2.23
 
-- Rebuilt the popup edge as a transparent native window with an opaque rounded inner surface, preserving antialiased corners without making the panel content transparent.
-- Disabled the rectangular Windows drop shadow attached to `Qt.Popup`, removing straight corner and edge remnants over browsers and other light backgrounds.
-- Removed the temporary binary `QRegion` mask approach, which produced visibly stepped, non-antialiased corners.
-- Added a popup-window regression test; the complete suite now contains 57 passing tests.
-- Expanded the README with the v1.2.22 rounded-window behavior and current test count.
+- Removed the experimental Cat Toolbox sidebar.
+- Removed the text editor and Git tool modules from the app.
+- Restored the main popup to a single NetEase favorite workflow.
+- Restored the popup default size to match the final three-tool workspace footprint.
+- Kept wallpaper switching, theme switching, pin-to-front, hide, drag, and edge resize.
+- Rewrote README around the music favorite use case.
+- Removed Git-tool configuration defaults and popup wiring.
 
 ## 1.2.21
 
