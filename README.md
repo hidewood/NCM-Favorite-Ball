@@ -1,46 +1,35 @@
 # NCM Favorite Ball
 
 <p align="center">
-  <img src="assets/floating_cat.png" width="128" alt="NCM Favorite Ball mascot">
+  <img src="assets/floating_cat.png" width="112" alt="戴着耳机的悬浮猫猫">
 </p>
 
 <p align="center">
-  <b>一个轻量的 Windows 网易云音乐桌面收藏助手。</b><br>
-  网易云运行时自动出现悬浮猫猫，点击即可查看当前歌曲、切歌并一键收藏到自己的歌单。
+  <strong>给 Windows 网易云音乐加一个随手可用的迷你播放器。</strong><br>
+  点开桌面上的猫猫，就能切歌、调节音量，把正在听的歌收藏到指定歌单。
 </p>
 
 <p align="center">
-  <a href="https://github.com/hidewood/NCM-Favorite-Ball/releases/latest"><img src="https://img.shields.io/github/v/release/hidewood/NCM-Favorite-Ball?style=flat-square&label=Release" alt="Latest release"></a>
-  <a href="https://github.com/hidewood/NCM-Favorite-Ball/actions/workflows/build-windows.yml"><img src="https://img.shields.io/github/actions/workflow/status/hidewood/NCM-Favorite-Ball/build-windows.yml?style=flat-square&label=Windows%20Build" alt="Windows build"></a>
-  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows11&logoColor=white" alt="Windows 10 and 11">
-  <img src="https://img.shields.io/badge/Python-3.12+-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.12+">
+  <a href="https://github.com/hidewood/NCM-Favorite-Ball/releases/latest"><img src="https://img.shields.io/github/v/release/hidewood/NCM-Favorite-Ball?style=flat-square&label=Release" alt="最新正式版"></a>
+  <a href="https://github.com/hidewood/NCM-Favorite-Ball/actions/workflows/build-windows.yml"><img src="https://github.com/hidewood/NCM-Favorite-Ball/actions/workflows/build-windows.yml/badge.svg" alt="Windows 构建"></a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/hidewood/NCM-Favorite-Ball/releases/latest"><b>下载最新 Windows 便携版</b></a>
-  ·
-  <a href="CHANGELOG.md">更新日志</a>
-  ·
-  <a href="https://github.com/hidewood/NCM-Favorite-Ball/issues">反馈问题</a>
-</p>
+**[下载 Windows 便携版](https://github.com/hidewood/NCM-Favorite-Ball/releases/latest)** · [更新记录](CHANGELOG.md) · [反馈问题](https://github.com/hidewood/NCM-Favorite-Ball/issues)
 
-> 当前版本：**v1.2.23**<br>
-> 平台：**Windows 10 / 11**<br>
-> 状态：个人项目，非网易云音乐官方应用
+适用于 Windows 10 / 11。个人开发，与网易云音乐官方无隶属关系。
 
-## 目录
+## 第一次使用
 
-- [项目亮点](#项目亮点)
-- [界面与主题](#界面与主题)
-- [快速开始](#快速开始)
-- [使用流程](#使用流程)
-- [歌曲识别与封面策略](#歌曲识别与封面策略)
-- [歌单与收藏](#歌单与收藏)
-- [缓存、日志与隐私](#缓存日志与隐私)
-- [常用脚本](#常用脚本)
-- [开发与构建](#开发与构建)
-- [常见问题](#常见问题)
-- [项目结构](#项目结构)
+1. 下载发布页中的 Windows x64 ZIP，解压到固定目录，保留包内所有文件。双击 `NCMFavoriteBall.exe`。
+2. 打开网易云音乐并播放一首歌。点击悬浮猫猫，核对歌名和进度。
+3. 第一次收藏时扫码登录，选择一个已有歌单，或先创建歌单。
+
+| 遇到的情况 | 去哪里看 |
+| --- | --- |
+| 想从源码启动，或迁移便携版 | [快速开始](#快速开始) · [缓存与数据](#缓存日志与隐私) |
+| 悬浮球是橙点，或进度条不可用 | [状态点与右键菜单](#使用流程) · [歌曲识别](#歌曲识别与封面策略) |
+| 封面为空、收藏失败或启动异常 | [常见问题](#常见问题) · [诊断脚本](#常用脚本) |
+| 想修改界面或参与开发 | [界面与主题](#界面与主题) · [项目结构](#项目结构) · [开发与构建](#开发与构建) |
 
 ## 项目亮点
 
@@ -63,8 +52,6 @@
 
 主面板采用 Apple Music MiniPlayer 风格的信息层级：封面和歌曲信息优先，播放控制居中，低频封面操作收纳在 `···` 菜单中，歌单使用紧凑连续列表。
 
-v1.2.23 移除了此前实验性的 Cat Toolbox 扩展，恢复为单一网易云收藏面板；同时调整默认窗口大小，并修正上一首 / 播放暂停 / 下一首按钮在播放器区域中的居中位置。
-
 | 主题 | 视觉方向 | 适用场景 |
 | --- | --- | --- |
 | 浅色 | 明亮白色表面、清晰深色文字 | 日间与高亮度环境 |
@@ -78,7 +65,7 @@ v1.2.23 移除了此前实验性的 Cat Toolbox 扩展，恢复为单一网易�
 ### 方式一：Windows 便携版（推荐）
 
 1. 打开 [Releases](https://github.com/hidewood/NCM-Favorite-Ball/releases/latest)。
-2. 下载当前版本的 `NCMFavoriteBall-1.2.23-win-x64.zip`。
+2. 下载名称以 `NCMFavoriteBall-` 开头的 Windows x64 发布包。GitHub 自动生成的源码压缩包不包含便携运行环境。
 3. 解压到一个固定目录。
 4. 运行 `NCMFavoriteBall.exe`。
 
@@ -103,22 +90,6 @@ Start_NCMFavoriteBall.bat
 准备完成后会复用本地环境，不要求系统预先安装 Git 或 Node.js。首次准备需要联网下载运行环境和依赖，并会生成被 Git 忽略的 `.runtime/`、`.cache/` 与 `vendor/` 目录。
 
 ## 使用流程
-
-```text
-启动网易云音乐
-      ↓
-悬浮猫猫自动出现
-      ↓
-点击悬浮球打开 MiniPlayer
-      ↓
-查看歌曲 / 封面 / 进度 / 音量
-      ↓
-扫码登录网易云（首次收藏时）
-      ↓
-选择已有歌单，或新建歌单
-      ↓
-一键收藏当前歌曲
-```
 
 悬浮球右下角的状态点表示歌曲识别能力：
 
@@ -148,7 +119,7 @@ Start_NCMFavoriteBall.bat
 --remote-debugging-port=9223
 ```
 
-该控制通道仅绑定 `127.0.0.1`，不会向局域网或公网开放。普通方式启动网易云时，基础识别与收藏仍会尽量工作，但精确控制可能被禁用。
+请将控制通道限制在本机回环地址 `127.0.0.1`。普通方式启动网易云时，基础识别与收藏仍会尽量工作，但精确控制可能被禁用。
 
 如果不想每次分别启动两个程序，可以先正常运行一次源码版，再执行 `Create_Integrated_CloudMusic_Shortcut.bat`。桌面上的“网易云音乐 + 收藏球”快捷方式会在网易云尚未运行时直接以精确识别参数启动客户端，同时启动收藏球，避免可见的关闭再打开过程。
 
@@ -242,7 +213,7 @@ python -m pip install pytest
 python -m pytest -q
 ```
 
-当前 v1.2.23 测试套件包含 57 项测试，覆盖封面解析、歌曲匹配、圆角弹窗结构、歌单创建、播放器控制、媒体会话和运行时维护。
+[测试套件](tests/) 覆盖封面解析、歌曲匹配、圆角弹窗结构、歌单创建、播放器控制、媒体会话和运行时维护。
 
 本地构建：
 
@@ -298,6 +269,8 @@ release/NCMFavoriteBall-<version>-win-x64.zip
 
 ## 项目结构
 
+[界面](app/ui.py) · [客户端控制](app/cloudmusic_control.py) · [封面匹配](app/cover_service.py) · [歌单接口](app/netease_api.py) · [构建脚本](scripts/build_release.ps1)
+
 ```text
 NCM-Favorite-Ball/
 ├─ app/
@@ -332,6 +305,4 @@ NCM-Favorite-Ball/
 
 ---
 
-<p align="center">
-  如果这个小工具对你有帮助，欢迎提交 Issue、改进建议或 Pull Request。
-</p>
+[返回项目目录](https://github.com/hidewood/hidewood/blob/main/README.zh-CN.md) · [技术博客](https://hidewood.github.io/)
