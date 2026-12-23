@@ -1,7 +1,7 @@
 # NCM Favorite Ball
 
 <p align="center">
-  <img src="assets/floating_cat.png" width="112" alt="戴着耳机的悬浮猫猫">
+  <img src="docs/images/boki.png" width="112" alt="NCM Favorite Ball · 粉发人物头像">
 </p>
 
 <p align="center">
